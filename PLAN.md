@@ -54,7 +54,7 @@
   - **Where they're set:** Practice's setup and Propose each have a Rules row, its summary and **Rules…**, which opens the **Rules** screen: a choice list for each rule, each change stored at once, **Reset to defaults** and **Back**. This browser keeps the last choices (A.3), and Start or Create plays by them.
   - **Who plays by them:** genesis writes a match's rules into its state (A.1), so every peer, joiner and spectator plays by the proposer's, Play again keeps them, and Pre-match lists those that differ from the defaults. A match at the defaults keeps A.1's bytes as before, so its hashes, the goldens and the canary are unchanged.
   - **The choices** are the values the tuning metrics' play checks pass, alone and in mixes, and at which the bots' marks hold (`research/rules/REPORT.md`). Acceleration and the terrier–ball bounce failed the checks at every value tried, gravity at every value tried but one, and the sizes, the solver and the bots' levers stay out (C-59).
-  - **Yours to change:** the rules and their choices are Claude's, from your request, and owner-pending: play them on `npm run play`'s build at http://localhost:4340/ (`docs/acceptance.md`).
+  - **Yours to change:** the rules and their choices are Claude's, from your request, and owner-pending: play them on terriest.com, where they went live on 2026-11-27 from main at a41093f, or on `npm run play`'s build at http://localhost:4340/ (`docs/acceptance.md`).
 
 **Date:** 2026-11-14; approved 2026-11-15.
 **Answers:** the "First deliverable" section of [REQUIREMENTS.md](REQUIREMENTS.md), at commit 6254a1d.
