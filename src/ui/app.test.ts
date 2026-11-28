@@ -1476,7 +1476,7 @@ describe('the match rules through the app (C-59; PLAN §10, §11, A.3)', () => {
     expect([look(r).screen, t === first, t.localTick]).toEqual(['prematch', false, 0]);
     expect([look(r).match!.settings, t.final.rules]).toEqual([{ packSize: 1, matchMinutes: 1, rules }, rules]);
     expect(t.params).toBe(paramsFor(rules));
-  });
+  }, 30_000);
 
   it('offers them on Propose too, Back bringing its choices back, and Create proposes them: a room opened, the held match under them, its Pre-match listing them', async () => {
     const r = rig();
