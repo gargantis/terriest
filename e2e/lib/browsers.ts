@@ -5,8 +5,11 @@
 // - WebRTC between pages on one machine: Chromium without mDNS host
 //   candidates, Firefox with host addresses and loopback, and Trystero's
 //   ice=local rewrite of the rest to loopback (src/net/room-config.ts).
-//   Chromium also takes the gate's GL flags while GALLIUM_DRIVER is set, as
-//   every Chromium the gate launches does (e2e/lib/gl.ts, C-6);
+//   Firefox also waits 15 s, not its 5 s, for a far side it has nothing to
+//   check against, since it can't pair WebKit's rewritten candidate
+//   (FIREFOX_TRICKLE_GRACE_MS). Chromium also takes the gate's GL flags
+//   while GALLIUM_DRIVER is set, as every Chromium the gate launches does
+//   (e2e/lib/gl.ts, C-6);
 // - each page in a context of its own, WebGL 2 asserted first, so a run
 //   without a display fails at once (C-6); the hook installed before load
 //   (installHook), which never changes what a normal page does; and the
@@ -54,13 +57,34 @@ export const SPEC_SEED = 7; // not a setting: the specs' seed
  *  starts says so inside this, as e2e/lib/page.ts' expectStarted waits. */
 const START_TIMEOUT_MS = 30_000;
 
+/**
+ * Firefox's trickle grace period in these browsers: 15 s, not its own 5 s. On one machine a WebKit page's
+ * only host candidate is an mDNS name, which ice=local rewrites to 127.0.0.1 (src/net/room-config.ts), and
+ * Firefox, which gathers no loopback candidate here though media.peerconnection.ice.loopback allows one,
+ * pairs nothing with it: it reaches a WebKit page only by the address WebKit's own checks bring. So when
+ * WebKit offers, Firefox has nothing to check until WebKit has taken Firefox's answer, and Firefox fails
+ * the connection once the grace period has passed with none. A WebKit page over 5 s late so failed
+ * Firefox's side with "WebRTC: ICE failed, add a STUN server and see about:webrtc for more details",
+ * which the guard counts, though Trystero's next try connected them: once in a gate's match spec, with
+ * nothing else amiss (PLAN §16, M3's #test=net match). At 15 s a WebKit page that late connects, and one
+ * later, or gone, still fails Firefox's side, logged, inside the 23.3 s after which Trystero gives up on a
+ * connection (signal-handler.mjs' offerPostAnswerTtlMs and answeringTtlMs). With Chromium or Firefox at
+ * the far side, Firefox has a pair to check at once, and the wait changes nothing.
+ */
+const FIREFOX_TRICKLE_GRACE_MS = 15_000; // not a setting: Firefox's own pref, for the tests' one machine
+
 /** WebRTC between pages on one machine: Chromium without mDNS host candidates, Firefox with host
- *  addresses and loopback; Chromium also takes CHROMIUM_GL_ARGS (e2e/lib/gl.ts). */
+ *  addresses and loopback, waiting FIREFOX_TRICKLE_GRACE_MS for a far side; Chromium also takes
+ *  CHROMIUM_GL_ARGS (e2e/lib/gl.ts). */
 export function launch(engine: Engine): Promise<Browser> {
   if (engine === 'chromium') return chromium.launch({ args: ['--disable-features=WebRtcHideLocalIpsWithMdns', ...CHROMIUM_GL_ARGS] });
   if (engine === 'firefox') {
     return firefox.launch({
-      firefoxUserPrefs: { 'media.peerconnection.ice.obfuscate_host_addresses': false, 'media.peerconnection.ice.loopback': true },
+      firefoxUserPrefs: {
+        'media.peerconnection.ice.obfuscate_host_addresses': false,
+        'media.peerconnection.ice.loopback': true,
+        'media.peerconnection.ice.trickle_grace_period': FIREFOX_TRICKLE_GRACE_MS,
+      },
     });
   }
   return webkit.launch();
