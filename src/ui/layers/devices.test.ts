@@ -146,10 +146,10 @@ describe('the control hints (D-29, L83, M4-Q28)', () => {
     const s = screen(d, host());
     d.use('keyboard', 'run');
     expect(panel(s).hidden).toBe(false);
-    expect(only(panel(s), 'h2').textContent).toBe('Keyboard controls');
+    expect(only(panel(s), 'h2').textContent).toBe('Keyboard and mouse controls');
     expect(hintsOf(s)).toMatchObject({ shown: 'keyboard', lines: ['zoomies', 'jump', 'pounce', 'bark', 'view'] });
     expect(panel(s).querySelectorAll('li').map((li) => shownText(li))).toEqual([
-      'Shift: zoomies', 'Space: jump', 'E: pounce', 'Q: bark', 'C: switch view',
+      'Shift or left button: zoomies', 'Space or right button: jump', 'E: pounce', 'Q: bark', 'C: switch view',
     ]);
     d.use('keyboard', 'bark');
     expect(hintsOf(s).lines).toEqual(['zoomies', 'jump', 'pounce', 'view']);

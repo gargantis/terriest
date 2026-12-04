@@ -28,10 +28,14 @@
 // held; a key still held comes back with its next repeat. Each read reports
 // the event time of the first change it shows, for the key-to-screen figure
 // (R-6, src/input/controls.ts).
+// With the host's onPitch, it reads the mouse's buttons too, as one kind of
+// input with the keys (C-61, src/input/mouse.ts): the left button held is
+// zoomies with Shift, and the right button's press a jump with Space's.
 // Ports the tuning page's dev/tuning/keyboard.ts and roslambo's
 // bindKeyboard (src/ui/input.ts), with A.2's directions left to
 // src/input/anchoring.ts and the press counters to the controls. New at M4.
 
+import { MouseButtons } from './mouse';
 import type { Device, DeviceState, UiCommand } from './source';
 
 /** The play set (D-29), by event.code. */
@@ -89,11 +93,15 @@ export class Keyboard implements Device {
   private view = false;
   /** The event time of the first change since the last read. */
   private changedAt: number | null = null;
+  /** The mouse's buttons, with the host's onPitch (C-61). */
+  private readonly mouse: MouseButtons | null;
   private readonly detach: () => void;
 
-  constructor(target: Window, onUi: (c: UiCommand) => void, uiActive: () => KeyboardScreen) {
+  /** onPitch: a press's target is the pitch itself, where the mouse's buttons play (C-61); none without it. */
+  constructor(target: Window, onUi: (c: UiCommand) => void, uiActive: () => KeyboardScreen, onPitch?: (t: EventTarget | null) => boolean) {
     this.onUi = onUi;
     this.uiActive = uiActive;
+    this.mouse = onPitch === undefined ? null : new MouseButtons(target, { playing: () => this.uiActive() === 'pitch', onPitch });
     const down = (e: KeyboardEvent): void => this.keydown(e);
     const up = (e: KeyboardEvent): void => this.keyup(e);
     // The window's own blur: an element's doesn't bubble to it.
@@ -120,9 +128,12 @@ export class Keyboard implements Device {
    *  screen it releases everything and reads as nothing held. */
   read(): DeviceState {
     if (this.uiActive() !== 'pitch') this.release();
+    const mouse = this.mouse?.read() ?? null;
+    const mouseAt = mouse?.changedAtMs ?? null;
     const state: DeviceState = {
-      direction: this.direction(), stickStep: null, zoomies: this.zoomies(),
-      jump: this.jump, pounce: this.pounce, bark: this.bark, view: this.view, changedAtMs: this.changedAt,
+      direction: this.direction(), stickStep: null, zoomies: this.zoomies() || mouse?.zoomies === true,
+      jump: this.jump || mouse?.jump === true, pounce: this.pounce, bark: this.bark, view: this.view,
+      changedAtMs: this.changedAt === null || (mouseAt !== null && mouseAt < this.changedAt) ? mouseAt : this.changedAt,
     };
     this.jump = this.pounce = this.bark = this.view = false;
     this.changedAt = null;
@@ -134,10 +145,12 @@ export class Keyboard implements Device {
     this.held.clear();
     this.jump = this.pounce = this.bark = this.view = false;
     this.changedAt = null;
+    this.mouse?.release();
   }
 
   dispose(): void {
     this.detach();
+    this.mouse?.dispose();
     this.release();
   }
 

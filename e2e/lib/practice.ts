@@ -526,7 +526,7 @@ export function kickoffWhistles(periods: readonly { readonly countdown: number; 
 // --- The control hints (§4.7, L83) ---
 
 /** Each kind's panel's heading, as the page words it (src/ui/layers/devices.ts). */
-export const HINT_TITLES: Readonly<Record<InputKind, string>> = { keyboard: 'Keyboard controls', touch: 'Touch controls', gamepad: 'Gamepad controls' };
+export const HINT_TITLES: Readonly<Record<InputKind, string>> = { keyboard: 'Keyboard and mouse controls', touch: 'Touch controls', gamepad: 'Gamepad controls' };
 
 /** A hints panel as the page drew it: its heading, the controls its lines list, by data-control, and
  *  whether its whole box is inside the window. */

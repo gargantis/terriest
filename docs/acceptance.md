@@ -31,6 +31,7 @@ The owner makes these on their desktop, and at M5 on the phone too. The checks o
 | M4 | Practice in each desktop browser with the keyboard, and a gamepad if there is one, against bots whose level the owner accepts or changes (Q-9). The cameras: the chase-view swing, and the feel values confirmed in ball and chase view (Q-10). A match between the three desktop browsers through `npm run dev:local`. The frame bench on the owner's GPU. The look book (Q-11). | not yet due |
 | M4 | The plexiglass walls and a player's camera outside them (C-57): the look and the camera at the comparison's defaults (below). | **Settled provisionally** on 2026-11-22 at the defaults of the comparison the owner saw, and **owner-pending** (§17): the owner confirms or changes them before M5's deploy. |
 | M4 | The match rules (C-59): which settings are rules, and each one's choices, by playing Practice under them (below). | **Settled provisionally by measurement** on 2026-11-25, the lists Claude's from the owner's request, and **owner-pending** (§17): the owner confirms or changes them before M5's deploy. |
+| M4 | The mouse's buttons (C-61): the left button held for zoomies and the right button to jump, by playing Practice with them (below). | **Settled provisionally** on 2026-12-03, Claude's reading of the owner's request, and **owner-pending** (§17): the owner confirms or changes them before M5's deploy. |
 | M5 | The deployed site, in desktop browsers and on the phone (Q-4). | not yet due |
 
 ### M0's run 6, settled provisionally (owner-pending)
@@ -153,6 +154,18 @@ The owner's request of 2026-11-25 (PLAN C-59): "Take various game parameters tha
 **Not measured:** how well the bots play at a rule's extremes, beyond their marks; networked play at higher speeds (D-16's measurement ran at the defaults); the pose's trot, lean and tilt, which scale by the defaults and saturate or shrink a little at other choices.
 
 **To confirm or change them:** play Practice in your browsers on terriest.com, where they went live on 2026-11-27, or on `npm run play`'s build, at http://localhost:4340/, under the rules you'd like to try: Practice, then Rules… on its setup. Tell Claude which rules to add, drop or widen, and which choices feel wrong. `e2e/rules.spec.ts` holds the screen, the stored choices, Reset to defaults and a Practice that plays by its rules in the gate, in each engine.
+
+### The mouse's buttons, settled provisionally (owner-pending)
+
+The owner's request of 2026-12-03 (PLAN C-61): "Let the mouse control your terrier similarly to the way it does on Rocket League." Rocket League's default mouse buttons boost and jump, while the keys drive and its mouse turns nothing. So on a player's Pre-match and Match with no menu open:
+
+- the left button held is zoomies, as Shift is, and the right button's press jumps, as Space's does, while W, A, S and D still run; both at once act as both;
+- only a press on the pitch itself acts, never one on a button, Pre-match's panel or the invite's code, and the browser's context menu is kept off the pitch;
+- the keyboard and the mouse share one panel of hints, "Keyboard and mouse controls".
+
+**Not changed:** the camera, which the mouse doesn't turn (L81), and the simulation: the buttons send what Shift and Space send.
+
+**To confirm or change them:** play Practice in your browsers on `npm run play`'s build, at http://localhost:4340/, with W, A, S and D and the mouse's buttons. Tell Claude if a button should do something else, or if the mouse should also turn the camera. `e2e/mouse.spec.ts` holds the buttons in the gate, in each engine.
 
 ## Checks outside the gate (PLAN §16)
 

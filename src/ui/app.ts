@@ -418,6 +418,8 @@ export class App {
       ui: (c) => this.ui(c),
       used: () => {},
       uiActive: () => this.keyboardScreen(),
+      // The pitch screen's own element, under the layers that let a press through (C-61).
+      onPitch: (t) => this.pitch !== null && t === this.pitch.el,
     });
     this.loop = new FrameLoop({
       frame: (nowMs) => this.pitch?.frame(nowMs),

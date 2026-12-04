@@ -5,7 +5,8 @@
 // - the keyboard (src/input/keyboard.ts), the page's one keydown listener,
 //   which hands Q-17's keys to the app as UI commands and reads the play
 //   keys only while the app says a player's pitch screen is up with no menu
-//   open;
+//   open, and with them the mouse's buttons pressed on the pitch, which
+//   the app's onPitch tells (C-61, src/input/mouse.ts);
 // - touch (src/input/touch.ts), whose control layer shows from the page's
 //   first touch, on a player's pitch, the stick on the side Settings'
 //   mirrored layout says, and which the touch layer puts over each pitch
@@ -43,6 +44,8 @@ export interface DeviceHost {
   used(k: InputKind, c: Control): void;
   /** What the screen is, for the keys and the pad (src/input/keyboard.ts's KeyboardScreen). */
   uiActive(): KeyboardScreen;
+  /** A mouse press's target is the pitch itself, where its buttons play (C-61); none plays without it. */
+  onPitch?(target: EventTarget | null): boolean;
 }
 
 export interface PageDevices {
@@ -74,7 +77,7 @@ export function currentDevices(): LayerDevices | null {
 /** The page's devices on `target`, its window: the keyboard, touch and the gamepad. */
 export function pageDevices(host: DeviceHost, target: Window = window): PageDevices & LayerDevices & { used(k: InputKind, c: Control): void } {
   const doc = target.document;
-  const keyboard = new Keyboard(target, (c) => host.ui(c), () => host.uiActive());
+  const keyboard = new Keyboard(target, (c) => host.ui(c), () => host.uiActive(), (t) => host.onPitch?.(t) === true);
   const touch = new TouchControls(doc.documentElement, {
     mirrored: () => host.mirrored(),
     edgeMarginPx: config.touchEdgeMarginCssPx,

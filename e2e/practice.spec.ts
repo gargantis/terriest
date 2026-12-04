@@ -37,9 +37,10 @@
 //   2026-11-23).
 // - Through the controls, in each engine, the gamepad stubbed: on
 //   Pre-match no hints before a control is used; your mark drawn and on top
-//   of the HUD and the panel, a click on the pitch leaving the focus on
-//   Ready; on the keyboard W, A, S and D moving the terrier, Space jumping
-//   without pressing the focused Ready, Shift with W zooming, E pouncing,
+//   of the HUD and the panel; on the keyboard W, A, S and D moving the
+//   terrier, Space jumping without pressing the focused Ready, Shift with W
+//   zooming, then a click on the pitch, the mouse's left button (C-61),
+//   leaving the focus on Ready, E pouncing,
 //   each gauge drawn as its value says, Q barking, its mark drawn over your
 //   terrier and the bark marks under the HUD and the panel, and C switching
 //   to chase view, where S runs until the ball is behind the camera and the
@@ -374,10 +375,6 @@ test('every control on the keyboard and the gamepad, to the first confirmed goal
     for (const over of ['[data-test="hud-clock"]', '[data-test="prematch"]']) {
       expect(await topAt(page, '.overlay-mine', over, INSIDE.chevron), `your mark over ${over}`).toBe('mark');
     }
-    // A click on the pitch leaves the focus on Ready, so Enter still presses it (§4.9).
-    await page.mouse.click(ON_THE_PITCH.x, ON_THE_PITCH.y);
-    expect(await focused(page), 'Ready, still focused after a click on the pitch').toBe('ready');
-
     // Then each control once on the keyboard, its hints from its first use, each line clearing as its control
     // is used (§4.7).
     await runs(run, 'KeyW');
@@ -398,6 +395,11 @@ test('every control on the keyboard and the gamepad, to the first confirmed goal
       await page.keyboard.up('ShiftLeft');
     }
     await run.hints('keyboard', left('run', 'jump', 'zoomies'), "the keyboard's, once Shift zoomed");
+    // A click on the pitch leaves the focus on Ready, so Enter still presses it (§4.9). It's the mouse's left
+    // button, zoomies (C-61), so it comes once Shift has cleared the zoomies line, with no direction held, so
+    // a tick that samples it zooms nothing and changes no hint.
+    await page.mouse.click(ON_THE_PITCH.x, ON_THE_PITCH.y);
+    expect(await focused(page), 'Ready, still focused after a click on the pitch').toBe('ready');
     // A pounce: a lunge latched, then its wait on the HUD (L167), the gauge drawn short of full.
     await presses(run, 'KeyE', (i, b) => mine(i).lunges > mine(b).lunges && mine(i).pounceWait > 0 && (hudOf(i)?.pounceWait ?? 0) > 0,
       "a pounce: a lunge, then the HUD's pounce wait");

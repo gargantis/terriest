@@ -34,8 +34,11 @@ import css from '../touch.css?inline';
 /** Each kind's panel: its title, and each control's key, button or gesture with what it does. */
 const HINTS: Readonly<Record<InputKind, { readonly title: string; readonly lines: Readonly<Record<Control, readonly [string, string]>> }>> = {
   keyboard: {
-    title: 'Keyboard controls',
-    lines: { run: ['W A S D', 'run'], zoomies: ['Shift', 'zoomies'], jump: ['Space', 'jump'], pounce: ['E', 'pounce'], bark: ['Q', 'bark'], view: ['C', 'switch view'] },
+    title: 'Keyboard and mouse controls',
+    lines: {
+      run: ['W A S D', 'run'], zoomies: ['Shift or left button', 'zoomies'], jump: ['Space or right button', 'jump'], pounce: ['E', 'pounce'],
+      bark: ['Q', 'bark'], view: ['C', 'switch view'],
+    },
   },
   touch: {
     title: 'Touch controls',

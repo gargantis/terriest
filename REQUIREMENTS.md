@@ -78,7 +78,7 @@ Status: settled by the owner on 2026-11-14, and amended by PLAN.md, which the ow
 - Touch: a stick on the left of the screen runs, and pushing it out past its rim sets off zoomies; on the right, buttons for jump and pounce, and smaller ones for bark and view. One thumb runs and zooms while the other jumps and pounces
 - Gamepad, with the browser's standard mapping: the left stick runs; the bottom face button jumps; the left face button pounces; the right trigger is zoomies; the top face button barks; the right shoulder button switches the view
 - Controls can be held together, such as zoomies while running and jumping, on every device
-- The mouse is used only in menus, and nothing turns the camera by hand, neither the mouse nor the gamepad's right stick (MVP)
+- The mouse's left button held is zoomies and its right button jumps, pressed on the pitch, as Rocket League's left and right buttons boost and jump (C-61); otherwise the mouse is used only in menus, and nothing turns the camera by hand, neither the mouse nor the gamepad's right stick (MVP)
 - The buttons on Pre-match and Results can also be pressed from the keyboard or the gamepad, so a gamepad player never needs the mouse
 - The first time a player plays with an input, keyboard, touch or gamepad, the pitch shows its controls, each hint until that control has been used once
 
