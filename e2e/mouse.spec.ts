@@ -3,17 +3,21 @@
 // low quality, every read the hook's, polled every 50 ms, never on
 // animation frames (C-6), the mouse Playwright's own, whose events the
 // browser makes pointer events of:
-// - no hints before a control is used; W held, the keyboard and mouse's
-//   hints from its first use;
-// - the left button held on Pre-match's panel, a press off the pitch, with
-//   W held: no zoomies sent and none shown, through ticks enough to sample
-//   it, its hint line kept;
+// - no hints before a control is used; the left button held on the pitch
+//   with no key, as a click there holds it: zoomies sent, through ticks
+//   enough to sample it, but nothing zooming and still no hint, zoomies
+//   being used once it's held with a direction;
+// - W held, the keyboard and mouse's hints from its first use; the left
+//   button held on Pre-match's panel, a press off the pitch: no zoomies
+//   sent and none shown, through ticks enough to sample it, its hint line
+//   kept;
 // - the left button held on the pitch with W: zooming, the HUD's meter
 //   falling, the zoomies line cleared; the right button pressed while the
-//   left is held, a chord the browser reports as a pointermove: a jump; and
-//   the left let go, W still held: zoomies no longer sent;
+//   left is held, a chord the browser reports as a pointermove: a jump,
+//   and the jump line cleared; and the left let go, W still held: zoomies
+//   no longer sent;
 // - the right button alone on the pitch: a jump, its context menu's
-//   default prevented, the jump line cleared;
+//   default prevented;
 // - the focus on Ready all along, and Ready not pressed: a press on the
 //   pitch keeps it there (§4.9).
 // The guard watches the page, which contacts nothing: Practice opens no
@@ -64,6 +68,21 @@ test('the left button holds zoomies and the right button jumps, pressed on the p
       addEventListener('contextmenu', (e) => seen.push(e.defaultPrevented));
     });
     const menus = (): Promise<boolean[]> => page.evaluate(() => (window as unknown as { __menus: boolean[] }).__menus);
+
+    // The left button on the pitch with no key: zoomies sent, but nothing to speed, so no zooming and no hint.
+    await page.mouse.move(ON_THE_PITCH.x, ON_THE_PITCH.y);
+    await page.mouse.down();
+    try {
+      const from = (await run.poll()).match!.localTick;
+      const held = await run.until((i) => i.match!.localTick >= from + HELD_TICKS && (i.controls!.lastInput! & ZOOMIES) !== 0, {
+        what: `zoomies sent, ${HELD_TICKS} ticks of the left button held on the pitch with no key`, timeoutMs: SHOWN_MS,
+      });
+      expect(heldDirection(held.controls!.lastInput!), 'a direction sent with no key held').toBe(false);
+      expect(mine(held).anim, 'zooming with no direction').not.toBe(ZOOMING);
+      expect(hintsOf(held), 'no hint used by zoomies held with no direction').toMatchObject({ shown: null, seen: [] });
+    } finally {
+      await page.mouse.up();
+    }
 
     await page.keyboard.down('KeyW');
     try {

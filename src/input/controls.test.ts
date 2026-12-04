@@ -403,7 +403,7 @@ describe("the hook's figures", () => {
     expect(c.inspect().holds).toEqual([{ step: 8, frame: FRAME_BALL, from: 10, to: 10 }]);
   });
 
-  it('tells onUsed of run and zoomies as they start and of each press, by kind', () => {
+  it('tells onUsed of run as it starts, of zoomies as it starts with its direction, and of each press, by kind', () => {
     const pad = new FakeDevice('gamepad');
     const keys = new FakeDevice('keyboard');
     const { s, sample } = controls({}, pad, keys);
@@ -411,6 +411,8 @@ describe("the hook's figures", () => {
     sample(1);
     pad.stick(5);
     sample(2);
+    // Zoomies held on the keys with no direction of theirs, as a click on the pitch holds the mouse's left
+    // button: no use yet (C-61).
     keys.zoomies = true;
     keys.press('jump');
     pad.press('bark');
@@ -422,11 +424,22 @@ describe("the hook's figures", () => {
     pad.press('view');
     keys.press('pounce');
     sample(6);
+    // A direction on the keys, zoomies still held: its use, after the run's.
+    keys.stick(0);
+    sample(7);
+    sample(8);
+    // Let go and held again with the direction: told again, as each start is.
+    keys.zoomies = false;
+    sample(9);
+    keys.zoomies = true;
+    sample(10);
     // In the order the devices were added, and each device's in the order of its controls.
     expect(s.used).toEqual([
       ['gamepad', 'run'],
-      ['gamepad', 'bark'], ['keyboard', 'zoomies'], ['keyboard', 'jump'],
+      ['gamepad', 'bark'], ['keyboard', 'jump'],
       ['gamepad', 'run'], ['gamepad', 'view'], ['keyboard', 'pounce'],
+      ['keyboard', 'run'], ['keyboard', 'zoomies'],
+      ['keyboard', 'zoomies'],
     ]);
   });
 

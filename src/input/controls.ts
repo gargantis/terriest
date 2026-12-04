@@ -8,7 +8,9 @@
 //   ball view, the pitch frame read from the yaw in chase view, read again
 //   when the view or the device changes; a held, unmoved direction gives
 //   the same u16 tick after tick, so the timeline's prediction holds (L342);
-// - zoomies is held on any device;
+// - zoomies is held on any device; for the hints, a device has used it once
+//   it's held with that device's direction, the run it speeds, so a click
+//   on the pitch, the mouse's left button held alone, uses nothing (C-61);
 // - jump, pounce and bark are 2-bit press counters, each advanced once if
 //   any device reported a press since the last sample: at most one step a
 //   sampled tick, so a burst in one tick acts once, as the simulation would
@@ -47,7 +49,8 @@ export interface ControlsOptions {
   readonly yaw: () => number;
   /** The view control was pressed: the screen switches the view, and calls viewChanged. */
   readonly onView?: () => void;
-  /** A control was used on a kind of device: the hints (§1.26). Run and zoomies when they start. */
+  /** A control was used on a kind of device: the hints (§1.26). Run when it starts, and zoomies when it starts with
+   *  the device's direction held (C-61). */
   readonly onUsed?: (kind: InputKind, c: Control) => void;
   /** Your bark went into the input for `tick`: the pitch screen draws it at once (MatchView.ownBark) and
    *  tells each layer (Layer.ownBark), so the sound plays it too (§2.5). */
@@ -67,6 +70,7 @@ interface Tracked {
   readonly device: Device;
   /** Its step then, its stick's or its keys' exact one; null: no direction. */
   step: number | null;
+  /** Zoomies held with its direction then, which the hints count as its use (C-61). */
   zoomies: boolean;
   /** When its direction last changed, as the controls' count of changes then. */
   changed: number;
@@ -146,8 +150,9 @@ export class Controls implements ControlsApi {
         t.step = step;
         t.changed = ++this.changes;
       }
-      if (s.zoomies && !t.zoomies) this.used(kind, 'zoomies');
-      t.zoomies = s.zoomies;
+      const zooming = s.zoomies && step !== null;
+      if (zooming && !t.zoomies) this.used(kind, 'zoomies');
+      t.zoomies = zooming;
       zoomies ||= s.zoomies;
       if (s.jump) this.used(kind, 'jump');
       if (s.pounce) this.used(kind, 'pounce');

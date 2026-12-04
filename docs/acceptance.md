@@ -160,8 +160,8 @@ The owner's request of 2026-11-25 (PLAN C-59): "Take various game parameters tha
 The owner's request of 2026-12-03 (PLAN C-61): "Let the mouse control your terrier similarly to the way it does on Rocket League." Rocket League's default mouse buttons boost and jump, while the keys drive and its mouse turns nothing. So on a player's Pre-match and Match with no menu open:
 
 - the left button held is zoomies, as Shift is, and the right button's press jumps, as Space's does, while W, A, S and D still run; both at once act as both;
-- only a press on the pitch itself acts, never one on a button, Pre-match's panel or the invite's code, and the browser's context menu is kept off the pitch;
-- the keyboard and the mouse share one panel of hints, "Keyboard and mouse controls".
+- only a press on the pitch itself acts, never one on a button, Pre-match's panel or the invite's code, and the browser's context menu is kept off the pitch, but in Firefox with Shift held, where Firefox opens its own and no page can stop it;
+- the keyboard and the mouse share one panel of hints, "Keyboard and mouse controls", whose zoomies line clears once zoomies is held with a direction, so a click on the pitch clears nothing.
 
 **Not changed:** the camera, which the mouse doesn't turn (L81), and the simulation: the buttons send what Shift and Space send.
 

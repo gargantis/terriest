@@ -27,6 +27,8 @@ const BOTH = 3;
 const MIDDLE = 4;
 
 interface PointerOptions {
+  /** PointerEvent.button: the button whose press or release it is; none set, as a move's -1 reads. */
+  readonly button?: number;
   readonly at?: number;
   readonly target?: EventTarget;
   readonly pointerType?: string;
@@ -39,7 +41,7 @@ interface PointerOptions {
 function pointer(w: EventTarget, type: string, buttons: number, o: PointerOptions = {}): Event {
   const e = new Event(type, { cancelable: true });
   Object.defineProperties(e, {
-    pointerType: { value: o.pointerType ?? 'mouse' }, buttons: { value: buttons }, timeStamp: { value: o.at ?? 0 },
+    pointerType: { value: o.pointerType ?? 'mouse' }, buttons: { value: buttons }, button: { value: o.button ?? -1 }, timeStamp: { value: o.at ?? 0 },
     ctrlKey: { value: o.ctrl ?? false }, altKey: { value: o.alt ?? false }, metaKey: { value: o.meta ?? false },
     target: { value: o.target ?? PITCH },
   });
@@ -107,6 +109,23 @@ describe("the mouse's buttons (C-61)", () => {
     expect(m.read(), 'both let go').toEqual({ zoomies: false, jump: false, changedAtMs: 13 });
     pointer(w, 'pointerdown', MIDDLE);
     expect(m.read(), 'the middle button drives nothing').toEqual({ zoomies: false, jump: false, changedAtMs: null });
+  });
+
+  it("takes a down's own button as pressed and an up's as let go, whatever their buttons say", () => {
+    const { w, m } = mouse();
+    // A tap read late, as macOS's engines can: the down's buttons already empty.
+    pointer(w, 'pointerdown', NONE, { button: 2, at: 21 });
+    pointer(w, 'pointerup', NONE, { button: 2, at: 22 });
+    expect(m.read(), "a quick tap of the right button").toEqual({ zoomies: false, jump: true, changedAtMs: 21 });
+    pointer(w, 'pointerdown', NONE, { button: 0, at: 23 });
+    expect(m.read(), 'the left, its down read late').toEqual({ zoomies: true, jump: false, changedAtMs: 23 });
+    pointer(w, 'pointerup', LEFT, { button: 0, at: 24 });
+    expect(m.read(), 'and its up, its buttons read late').toEqual({ zoomies: false, jump: false, changedAtMs: 24 });
+    // An up the page never saw leaves the right button down in the last buttons: its next down still jumps.
+    pointer(w, 'pointerdown', RIGHT, { button: 2 });
+    m.read();
+    pointer(w, 'pointerdown', RIGHT, { button: 2, at: 25 });
+    expect(m.read(), 'pressed again after a lost up').toEqual({ zoomies: false, jump: true, changedAtMs: 25 });
   });
 
   it("takes a mouse's pointer alone: a touch's and a pen's are the touch layer's", () => {
