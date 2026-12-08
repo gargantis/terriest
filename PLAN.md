@@ -59,7 +59,7 @@
   - **The buttons:** on a player's Pre-match and Match with no menu open, the left button held is zoomies, as Shift is, and the right button's press jumps, as Space's does, while W, A, S and D still run. Both at once act as both. Only a press on the pitch itself acts, never one on a button, Pre-match's panel or the invite's code, and the browser's context menu is kept off the pitch there, but for Firefox's with Shift held, which Firefox opens without firing the page's `contextmenu`, so no page can stop it.
   - **One kind of input:** the keyboard's device reads the buttons, so the keyboard and the mouse share one panel of hints, now titled "Keyboard and mouse controls", whose zoomies and jump lines name the buttons. Zoomies counts as used once it's held with a direction, the run it speeds, so a click on the pitch clears no line.
   - **Unchanged:** the simulation, the state, the goldens and the camera, which no hand turns (L81): the buttons set A.2's zoomies bit and jump counter as Shift and Space do.
-  - **Yours to change:** the buttons are Claude's reading of your request, and owner-pending: play them on `npm run play`'s build at http://localhost:4340/ (`docs/acceptance.md`).
+  - **Yours to change:** the buttons are Claude's reading of your request, and owner-pending: play them on terriest.com, where they went live on 2026-12-08 from main at 039015c, or on `npm run play`'s build at http://localhost:4340/ (`docs/acceptance.md`).
 
 **Date:** 2026-11-14; approved 2026-11-15.
 **Answers:** the "First deliverable" section of [REQUIREMENTS.md](REQUIREMENTS.md), at commit 6254a1d.

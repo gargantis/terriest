@@ -233,7 +233,7 @@ It typechecks, builds with Vite, and writes the bundled packages' licence notice
 npm run deploy   # the gate, then wrangler deploy
 ```
 
-It deploys `dist/` to Cloudflare Workers static assets, at terriest.com: assets only, with request logs, the `workers.dev` address and Preview URLs off (`wrangler.jsonc`). wrangler signs in with its stored login, with no API token, and `wrangler login` renews a lapsed one at a browser (Q-6). Nothing is deployed yet, and every deploy waits for the owner's go-ahead.
+It deploys `dist/` to Cloudflare Workers static assets, at terriest.com: assets only, with request logs, the `workers.dev` address and Preview URLs off (`wrangler.jsonc`). wrangler signs in with its stored login, with no API token, and `wrangler login` renews a lapsed one at a browser (Q-6). Every deploy waits for the owner's go-ahead, and `docs/acceptance.md` logs each one with how the live site was checked.
 
 **The first deploy** makes terriest.com a Workers custom domain, which replaces any A, AAAA or CNAME records the name has, and any Workers custom domain on it (Q-5). Before it, the owner lists those from the Cloudflare dashboard, and the go-ahead names what will be replaced. Run without a terminal, as Claude runs it, wrangler replaces them without asking; in the owner's own terminal, it asks first. That deploy also checks that the zone is on the account this machine deploys with.
 
