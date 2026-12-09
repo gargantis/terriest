@@ -94,6 +94,8 @@ function screen(r: Rig): FakeElement {
 }
 
 const CHECKS = ['sound', 'names', 'ball-view', 'calm-camera', 'mirror-touch'] as const;
+/** C-62's radios: the steering for keys and the pad, for touch, and the layout, in order. */
+const CHOICES = ['steering-vehicle', 'steering-anchored', 'touch-steering-anchored', 'touch-steering-vehicle', 'layout-rocket-league', 'layout-terriest'] as const;
 
 describe('Settings from Home (§6, PLAN §11)', () => {
   it('offers every setting of §6, each in its label, showing the settings in force', () => {
@@ -270,11 +272,12 @@ describe('Settings from Home (§6, PLAN §11)', () => {
     const cmd = (kind: UiCommand['kind'], source: UiCommand['source'] = 'gamepad'): void => s.ui!({ kind, pressedAt: 0, source, repeat: false });
     const focused = (): string | null => dom.document.activeElement.getAttribute('data-test');
     const order: string[] = [];
-    for (let k = 0; k < 9; k++) {
+    const want = ['quality-high', 'quality-low', ...CHECKS, ...CHOICES, 'hints-again', 'back'];
+    for (let k = 0; k < want.length; k++) {
       cmd('down');
       order.push(focused()!);
     }
-    expect(order).toEqual(['quality-high', 'quality-low', ...CHECKS, 'hints-again', 'back']);
+    expect(order).toEqual(want);
     cmd('down');
     expect(focused()).toBe('quality-high'); // round the end
     // Start on a radio picks it, and on a check toggles it, each stored as a pointer's click would.
@@ -295,6 +298,22 @@ describe('Settings from Home (§6, PLAN §11)', () => {
     expect(focused()).toBe('back');
     cmd('press');
     expect(r.went).toEqual(['back']);
+  });
+
+  it("offers the steering, for keys and the pad and for touch, and the layout, at C-62's defaults, each stored as it's picked", () => {
+    const r = rig();
+    const s = settingsScreen(r.host);
+    dom.document.body.append(fake(s.el));
+    const checked = (): string[] => CHOICES.filter((t) => only(s.el, `input[data-test="${t}"]`).checked);
+    expect(checked()).toEqual(['steering-vehicle', 'touch-steering-anchored', 'layout-rocket-league']);
+    expect(only(s.el, 'input[data-test="steering-vehicle"]').parentNode!.textContent).toMatch(/^Like a car, as in Rocket League/);
+    tick(only(s.el, 'input[data-test="steering-anchored"]'), true);
+    tick(only(s.el, 'input[data-test="layout-terriest"]'), true);
+    expect([r.settings.stored().steering, r.settings.stored().layout, only(s.el, '[data-test="settings-message"]').textContent])
+      .toEqual(['anchored', 'terriest', SAVED]);
+    // A change made elsewhere, the match menu's panel, shows here at once.
+    expect(r.settings.set({ touchSteering: 'vehicle' })).toBeNull();
+    expect(checked()).toEqual(['steering-anchored', 'touch-steering-vehicle', 'layout-terriest']);
   });
 
   it('reads the relays one a line, as roslambo did, spaces and commas parting them too', () => {

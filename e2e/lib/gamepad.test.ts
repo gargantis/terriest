@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Gamepad, type PadLike } from '../../src/input/gamepad';
+import { Gamepad, type GamepadOptions, type PadLike } from '../../src/input/gamepad';
 import type { GamepadInspection } from '../../src/input/source';
 import { FakeClock } from '../../src/ui/clock-testing';
 import { PAD, type PadStub, stubGamepad, waitForPad } from './gamepad';
@@ -9,7 +9,12 @@ import { PAD, type PadStub, stubGamepad, waitForPad } from './gamepad';
 // alone, as Playwright sends its source to the page; navigator.getGamepads
 // reports one pad of the standard mapping, which window.terriestPadStub
 // moves; and the page's own Gamepad (src/input/gamepad.ts) reads it as it
-// would a real pad, each press of the stub one rising edge.
+// would a real pad, each press of the stub one rising edge. The stub's PAD
+// writes out terriest's layout, under anchored steering, which the specs
+// that press it seed (C-62).
+
+/** The layout and steering the stub's PAD numbers, as the specs seed them (C-62). */
+const TERRIEST: Pick<GamepadOptions, 'layout' | 'steering'> = { layout: () => 'terriest', steering: () => 'anchored' };
 
 interface StubbedWindow { readonly navigator: { getGamepads(): readonly (PadLike | null)[] }; readonly terriestPadStub: PadStub }
 
@@ -48,7 +53,7 @@ describe("the gamepad's stub (§1.62)", () => {
   it("is read by the page's own Gamepad, each press a rising edge counted once", () => {
     const w = stubbed();
     const clock = new FakeClock(0);
-    const g = new Gamepad({ clock, onUi: () => {}, onConnected: () => {}, pads: () => w.navigator.getGamepads() });
+    const g = new Gamepad({ clock, onUi: () => {}, onConnected: () => {}, pads: () => w.navigator.getGamepads(), ...TERRIEST });
     w.terriestPadStub.set(PAD.jump, 1);
     expect(g.read().jump).toBe(true);
     expect(g.read().jump).toBe(false);
@@ -65,7 +70,7 @@ describe("the gamepad's stub (§1.62)", () => {
   it("presses the standard mapping's buttons, D-29's numbers written out, which the page's own Gamepad must act on (specs-F1)", () => {
     expect(PAD).toEqual({ jump: 0, pounce: 2, bark: 3, prev: 4, view: 5, zoomies: 7, back: 8, start: 9, up: 12, down: 13, left: 14, right: 15 });
     const w = stubbed();
-    const g = new Gamepad({ clock: new FakeClock(0), onUi: () => {}, onConnected: () => {}, pads: () => w.navigator.getGamepads() });
+    const g = new Gamepad({ clock: new FakeClock(0), onUi: () => {}, onConnected: () => {}, pads: () => w.navigator.getGamepads(), ...TERRIEST });
     for (const press of ['jump', 'pounce', 'bark', 'view'] as const) {
       w.terriestPadStub.set(PAD[press], 1);
       const s = g.read();

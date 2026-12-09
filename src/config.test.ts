@@ -494,7 +494,10 @@ const CONFIGURATION: Readonly<Record<string, Row>> = {
   'Run speed': { keys: ['runSpeedMetresPerSecond'] },
   Acceleration: { keys: ['accelerationMetresPerSecond2'] },
   'Turn rate': { keys: ['turnRateTurnsPerSecond'] },
-  Steering: { keys: ['steering'], numbers: () => [], holds: (c, value) => value.toLowerCase() === c.steering },
+  Steering: {
+    keys: ['steering', 'touchSteering'], numbers: () => [],
+    holds: (c, value) => value.toLowerCase() === `${c.steering} on keyboard and gamepad, ${c.touchSteering} on touch`,
+  },
   'Chase view swing': {
     keys: ['chaseSwingTimeConstantSeconds', 'chaseSwingMaxTurnsPerSecond', 'chaseCalmerTimeConstantSeconds', 'chaseCalmerMaxTurnsPerSecond'],
   },
@@ -674,6 +677,7 @@ const ELSEWHERE: Readonly<Record<string, string>> = {
   zoomiesMeterUnitsPerTick: "A.1: the meter's half-ticks",
   speedBoundMetresPerSecond: 'D-3: the fastest body',
   renderQualityDefault: 'D-33: high by default',
+  controlLayout: "C-62: Rocket League's keys and buttons by default, terriest's own the other choice",
 };
 
 /** The [setting, value] rows of the first table after a heading, with
@@ -1358,7 +1362,7 @@ describe('the configuration checks (PLAN §7.4)', () => {
     expect(documented({ ...config, ballSpinTurnsPerSecond: 0 } as Config, requirements, plan)).toEqual([
       'ballSpinTurnsPerSecond is in src/config.ts but in no table',
     ]);
-    expect(documented(planted({ steering: 'vehicle' }), requirements, plan).join('\n')).toMatch(/"Steering": src\/config.ts doesn't match/);
+    expect(documented(planted({ steering: 'anchored' }), requirements, plan).join('\n')).toMatch(/"Steering": src\/config.ts doesn't match/);
     expect(documented(planted({ kickoffSpotsMetres: [[], [[-11, 0]], ...config.kickoffSpotsMetres.slice(2)] }), requirements, plan)).toHaveLength(1);
 
     // And the documents: a row with no setting, a row gone, a TBD with no

@@ -15,8 +15,10 @@
 //   on its own timer while sampling() says nothing reads it, so its
 //   presses work on every screen, Results and Home included; gamepad() is
 //   its figures for the hook.
-// Touch and the pad let go on the window's blur and on a hidden page, as the
-// keyboard does by itself (D-29, D-31). used() is the controls' onUsed: a
+// The keys and the pad read Settings' layout at each press and poll, and the
+// pad its steering, which its triggers' throttle follows (C-62). Touch and
+// the pad let go on the window's blur and on a hidden page, as the keyboard
+// does by itself (D-29, D-31). used() is the controls' onUsed: a
 // control used on a kind of device on a pitch screen, told to the host and
 // to each layer watching, the control hints' (§4.7). The page's devices are
 // also where the devices' layers over each pitch find them
@@ -24,7 +26,7 @@
 // New at M4: the keyboard alone by the slice (1c), touch and the gamepad by
 // phase 2's devices builder.
 
-import { config } from '../config';
+import { config, type ControlLayout, type PlayerSteering } from '../config';
 import { browserPads, Gamepad } from '../input/gamepad';
 import { Keyboard, type KeyboardScreen } from '../input/keyboard';
 import type { Control, Device, GamepadInspection, InputKind, UiCommand } from '../input/source';
@@ -46,6 +48,10 @@ export interface DeviceHost {
   uiActive(): KeyboardScreen;
   /** A mouse press's target is the pitch itself, where its buttons play (C-61); none plays without it. */
   onPitch?(target: EventTarget | null): boolean;
+  /** Settings' layout of the keys and the pad's buttons, and the pad's steering (C-62): the
+   *  configuration's, if absent. */
+  layout?(): ControlLayout;
+  padSteering?(): PlayerSteering;
 }
 
 export interface PageDevices {
@@ -77,7 +83,8 @@ export function currentDevices(): LayerDevices | null {
 /** The page's devices on `target`, its window: the keyboard, touch and the gamepad. */
 export function pageDevices(host: DeviceHost, target: Window = window): PageDevices & LayerDevices & { used(k: InputKind, c: Control): void } {
   const doc = target.document;
-  const keyboard = new Keyboard(target, (c) => host.ui(c), () => host.uiActive(), (t) => host.onPitch?.(t) === true);
+  const layout = (): ControlLayout => host.layout?.() ?? config.controlLayout;
+  const keyboard = new Keyboard(target, (c) => host.ui(c), () => host.uiActive(), (t) => host.onPitch?.(t) === true, layout);
   const touch = new TouchControls(doc.documentElement, {
     mirrored: () => host.mirrored(),
     edgeMarginPx: config.touchEdgeMarginCssPx,
@@ -93,6 +100,8 @@ export function pageDevices(host: DeviceHost, target: Window = window): PageDevi
     sampling: () => host.sampling(),
     hidden: () => doc.visibilityState === 'hidden',
     pads: () => browserPads(target.navigator),
+    layout,
+    steering: () => host.padSteering?.() ?? config.steering,
   });
   pad.setOwnTimer(true);
   const letGo = (): void => {

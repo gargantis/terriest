@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { config } from '../config';
+import { config, type ControlLayout, type PlayerSteering } from '../config';
 import { FakeClock } from '../ui/clock-testing';
-import { browserPads, Gamepad, PAD, type PadLike } from './gamepad';
+import { browserPads, Gamepad, PAD, PAD_LAYOUTS, PAD_THROTTLE, type PadLike } from './gamepad';
 import type { KeyboardScreen } from './keyboard';
 import type { UiCommand } from './source';
 
@@ -12,7 +12,8 @@ import type { UiCommand } from './source';
 // spectator's shoulders among them, sent after the sample that found them;
 // the timer of its own while nothing samples, in virtual time, never on
 // animation frames; nothing held off the pitch or on a hidden page; the
-// figures the hook reads.
+// figures the hook reads. terriest's layout unless a test says; Rocket
+// League's, the default, and its triggers' throttle have their own (C-62).
 
 const UNIT = (2 * Math.PI) / config.stickSteps;
 const PERIOD = 1000 / config.gamepadPollHz;
@@ -35,15 +36,19 @@ class FakePad implements PadLike {
   }
 }
 
-function rig(o: { screen?: KeyboardScreen; sampling?: boolean } = {}) {
+function rig(o: { screen?: KeyboardScreen; sampling?: boolean; layout?: ControlLayout; steering?: PlayerSteering } = {}) {
   const clock = new FakeClock(1000);
   const pad = new FakePad();
-  const v = { screen: o.screen ?? ('pitch' as KeyboardScreen), sampling: o.sampling ?? false, hidden: false, pads: [pad] as (PadLike | null)[] };
+  const v = {
+    screen: o.screen ?? ('pitch' as KeyboardScreen), sampling: o.sampling ?? false, hidden: false, pads: [pad] as (PadLike | null)[],
+    layout: o.layout ?? ('terriest' as ControlLayout), steering: o.steering ?? ('anchored' as PlayerSteering),
+  };
   const ui: UiCommand[] = [];
   const connected: boolean[] = [];
   const g = new Gamepad({
     clock, onUi: (c) => ui.push(c), onConnected: (on) => connected.push(on),
     uiActive: () => v.screen, sampling: () => v.sampling, hidden: () => v.hidden, pads: () => v.pads,
+    layout: () => v.layout, steering: () => v.steering,
   });
   return { clock, pad, v, ui, connected, g, kinds: () => ui.map((c) => c.kind) };
 }
@@ -351,5 +356,82 @@ describe('the pad coming and going', () => {
     expect(browserPads({ getGamepads: () => { throw new DOMException('blocked', 'SecurityError'); } })).toEqual([]);
     const pad = new FakePad();
     expect(browserPads({ getGamepads: () => [null, pad] })).toEqual([null, pad]);
+  });
+});
+
+describe("Rocket League's layout, the default (C-62)", () => {
+  const FORWARD = 7;
+  const BACK = 6;
+  const pastTrigger = config.gamepadTriggerFraction + 0.01;
+
+  it('numbers its buttons and triggers as the W3C standard mapping does, written out', () => {
+    expect(PAD_LAYOUTS).toEqual({
+      'rocket-league': { jump: 0, zoomies: 1, pounce: 2, view: 3, bark: 5 },
+      terriest: { jump: 0, pounce: 2, bark: 3, view: 5, zoomies: 7 },
+    });
+    expect(PAD_THROTTLE).toEqual({ forward: FORWARD, back: BACK });
+  });
+
+  it("drives on the triggers under vehicle-style steering, the right forward and the left back, and turns on the stick's x", () => {
+    const r = rig({ layout: 'rocket-league', steering: 'vehicle' });
+    r.pad.set(FORWARD, config.gamepadTriggerFraction);
+    expect(r.g.read().direction, 'a trigger no further than its fraction: nothing').toBeNull();
+    r.pad.set(FORWARD, pastTrigger);
+    expect(r.g.read()).toMatchObject({ direction: 0, stickStep: 0 });
+    r.pad.axes = [1, 0, 0, 0];
+    expect(r.g.read().stickStep, 'forward and the stick right: forward and right').toBe(28);
+    r.pad.axes = [-1, 0, 0, 0];
+    expect(r.g.read().stickStep, 'and left').toBe(4);
+    r.pad.set(FORWARD, 0);
+    expect(r.g.read().stickStep, 'the stick left alone: a turn on the spot').toBe(8);
+    r.pad.axes = [0, 0, 0, 0];
+    r.pad.set(BACK, 1);
+    expect(r.g.read().stickStep, 'the left trigger: back').toBe(16);
+    r.pad.set(FORWARD, 1);
+    expect(r.g.read().direction, 'both triggers: no throttle').toBeNull();
+    r.pad.set(BACK, 0);
+    r.pad.set(FORWARD, 0);
+    r.pad.axes = [config.stickDeadZoneFraction, -1, 0, 0];
+    expect(r.g.read().direction, "the stick's y is no throttle, and its x within the dead zone no turn").toBeNull();
+    r.pad.set(FORWARD, 1);
+    r.pad.axes = [-0.5, 0, 0, 0];
+    expect(r.g.read().stickStep, 'half a turn of the wheel: a step between').toBe(2);
+  });
+
+  it('jumps on the bottom face button, zooms on the right one, pounces on the left, switches the view on the top and barks on the right shoulder', () => {
+    const r = rig({ layout: 'rocket-league', steering: 'vehicle' });
+    for (const [button, press] of [[0, 'jump'], [2, 'pounce'], [3, 'view'], [5, 'bark']] as const) {
+      r.pad.set(button, 1);
+      const s = r.g.read();
+      expect((['jump', 'pounce', 'bark', 'view'] as const).filter((p) => s[p]), `button ${button}`).toEqual([press]);
+      r.pad.set(button, 0);
+      r.g.read();
+    }
+    r.pad.set(FORWARD, 1);
+    expect(r.g.read().zoomies, 'the right trigger is the throttle, no zoomies').toBe(false);
+    r.pad.set(1, 1);
+    expect(r.g.read().zoomies).toBe(true);
+  });
+
+  it('runs on the left stick under anchored steering, its triggers doing nothing', () => {
+    const r = rig({ layout: 'rocket-league', steering: 'anchored' });
+    r.pad.set(FORWARD, 1);
+    expect(r.g.read().direction).toBeNull();
+    r.pad.stick(8);
+    expect(r.g.read().stickStep).toBe(8);
+  });
+
+  it("takes the configuration's layout and steering without the options, and follows a change at the next poll", () => {
+    const clock = new FakeClock(1000);
+    const pad = new FakePad();
+    const g = new Gamepad({ clock, onUi: () => {}, onConnected: () => {}, pads: () => [pad] });
+    pad.set(FORWARD, 1);
+    expect(g.read().stickStep).toBe(0);
+    const r = rig({ layout: 'rocket-league', steering: 'vehicle' });
+    r.pad.stick(8);
+    expect(r.g.read().direction, 'the stick straight left with no throttle: a turn').toBeCloseTo(8 * UNIT, 9);
+    r.v.layout = 'terriest';
+    r.pad.set(FORWARD, 1);
+    expect(r.g.read()).toMatchObject({ stickStep: 8, zoomies: true });
   });
 });

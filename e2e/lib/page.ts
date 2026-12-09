@@ -68,18 +68,29 @@ export interface Seed {
   readonly rules?: MatchRules;
 }
 
+/** The controls the specs' scripts and presses were written for, terriest's own: anchored steering on every
+ *  device and terriest's layout, Space a jump and Shift zoomies. seedStorage seeds them with any settings,
+ *  unless a spec seeds its own; C-62's defaults, Rocket League's, are e2e/controls.spec.ts'. */
+export const SPEC_CONTROLS = { steering: 'anchored', touchSteering: 'anchored', layout: 'terriest' } as const satisfies Partial<StoredSettings>;
+
+/** Settings' steering and layout radios, in the nav's order, after the mirrored touch layout (C-62). */
+export const CONTROL_CHOICES = [
+  'steering-vehicle', 'steering-anchored', 'touch-steering-anchored', 'touch-steering-vehicle', 'layout-rocket-league', 'layout-terriest',
+] as const;
+
 /** A.3's records written before the page's scripts run, each only while its key is absent, so a reload
  *  reads what the page stored and never the seed again, as a player's own stored choices would be
  *  (§1.62, M4-Q4): the gate's low quality, and a fixed player ID, so a setup's bots are the validated
- *  ones (§6); and a page's own match rules, which its Practice and the matches it proposes play by
- *  (C-59). Once per context: localStorage is the origin's. */
+ *  ones (§6); a page's own match rules, which its Practice and the matches it proposes play by (C-59);
+ *  and with the settings, terriest's own controls unless a spec seeds others (SPEC_CONTROLS, C-62). Once
+ *  per context: localStorage is the origin's. */
 export async function seedStorage(page: Page, seed: Seed): Promise<void> {
   const records: [string, string][] = [];
   if (seed.profile) {
     const p: Profile = { v: 1, name: '', coat: 0, hints: { keyboard: 0, touch: 0, gamepad: 0 }, ...seed.profile };
     records.push([PROFILE_KEY, JSON.stringify(p)]);
   }
-  if (seed.settings) records.push([SETTINGS_KEY, JSON.stringify({ ...DEFAULT_SETTINGS, ...seed.settings, v: 1 })]);
+  if (seed.settings) records.push([SETTINGS_KEY, JSON.stringify({ ...DEFAULT_SETTINGS, ...SPEC_CONTROLS, ...seed.settings, v: 1 })]);
   if (seed.rules) {
     const r: StoredRules = { v: 1, rules: seed.rules };
     records.push([RULES_KEY, JSON.stringify(r)]);

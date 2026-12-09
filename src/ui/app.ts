@@ -420,6 +420,9 @@ export class App {
       uiActive: () => this.keyboardScreen(),
       // The pitch screen's own element, under the layers that let a press through (C-61).
       onPitch: (t) => this.pitch !== null && t === this.pitch.el,
+      // Settings' keys and buttons, and the pad's steering, read at each press and poll (C-62).
+      layout: () => d.settings.get().layout,
+      padSteering: () => d.settings.get().steering,
     });
     this.loop = new FrameLoop({
       frame: (nowMs) => this.pitch?.frame(nowMs),
@@ -778,6 +781,8 @@ export class App {
       ? new Controls({
         view: () => screen?.viewMode() ?? 'ball',
         yaw: () => view.yaw,
+        // Settings' steering for each kind, read at each sample, so a change applies at once (C-62).
+        steering: (kind) => (kind === 'touch' ? settings.get().touchSteering : settings.get().steering),
         onView: () => screen?.switchView(),
         onBark: (tick) => screen?.ownBark(tick),
         // Each control's first use on each kind of device: the hints' (src/ui/layers/devices.ts, §4.7).

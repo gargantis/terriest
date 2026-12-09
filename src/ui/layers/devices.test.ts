@@ -9,7 +9,7 @@ import { cssDeclarations, cssLength, fake, type FakeElement, FakeEvent, installD
 import type { Layer, PitchHost } from '../layer';
 import { FakeControls, FakeStage, FakeView, MemoryProfile, StateMatch, stateWith, testHost } from '../pitch-testing';
 import type { TurnInspection } from '../phone';
-import { deviceLayers, type HintsInspection, LAYERS, onWindows } from './devices';
+import { deviceLayers, hintsFor, type HintsInspection, LAYERS, onWindows } from './devices';
 
 // The devices' layers over the pitch (PLAN D-29, D-30, L83, C-52; M4's
 // design §1.63, §4.3, §4.7, M4-Q28): the page's touch control layer over
@@ -148,14 +148,44 @@ describe('the control hints (D-29, L83, M4-Q28)', () => {
     expect(panel(s).hidden).toBe(false);
     expect(only(panel(s), 'h2').textContent).toBe('Keyboard and mouse controls');
     expect(hintsOf(s)).toMatchObject({ shown: 'keyboard', lines: ['zoomies', 'jump', 'pounce', 'bark', 'view'] });
+    // Rocket League's layout, C-62's default: the mouse's buttons zoom and jump, and Space switches the view.
     expect(panel(s).querySelectorAll('li').map((li) => shownText(li))).toEqual([
-      'Shift or left button: zoomies', 'Space or right button: jump', 'E: pounce', 'Q: bark', 'C: switch view',
+      'Left button: zoomies', 'Right button: jump', 'E: pounce', 'Q: bark', 'Space: switch view',
     ]);
     d.use('keyboard', 'bark');
     expect(hintsOf(s).lines).toEqual(['zoomies', 'jump', 'pounce', 'view']);
     for (const c of CONTROLS) d.use('keyboard', c);
     expect(panel(s).hidden).toBe(true);
     expect(hintsOf(s).shown).toBeNull();
+  });
+
+  it("name each layout's keys and buttons and the steering's run, and follow a change of Settings at the next run (C-62)", () => {
+    const d = pageDevicesFake();
+    const h = host();
+    const s = screen(d, h);
+    d.use('keyboard', 'zoomies');
+    const lines = (): string[] => panel(s).querySelectorAll('li').map((li) => shownText(li));
+    expect(lines()[0]).toBe('W A S D: W goes, S brakes and backs up, A and D turn');
+    expect(h.settings.set({ layout: 'terriest', steering: 'anchored' })).toBeNull();
+    run(s);
+    expect(lines()).toEqual(['W A S D: run', 'Space or right button: jump', 'E: pounce', 'Q: bark', 'C: switch view']);
+    d.use('gamepad', 'jump');
+    expect(lines()).toEqual(['Left stick: run', 'Right trigger: zoomies', 'Left button: pounce', 'Top button: bark', 'Right shoulder: switch view']);
+    expect(h.settings.set({ layout: 'rocket-league', steering: 'vehicle' })).toBeNull();
+    run(s);
+    expect(lines()).toEqual([
+      'Triggers and left stick: the right trigger goes, the left brakes and backs up, the stick turns', 'Right button: zoomies',
+      'Left button: pounce', 'Right shoulder: bark', 'Top button: switch view',
+    ]);
+  });
+
+  it("say the touch stick drives under vehicle-style steering on touch, and runs where it points otherwise (C-62)", () => {
+    const car = { layout: 'rocket-league', steering: 'anchored', touchSteering: 'vehicle' } as const;
+    expect(hintsFor('touch', car).lines.run).toEqual(['The stick', 'up goes, down brakes and backs up, sideways turns']);
+    expect(hintsFor('touch', { ...car, touchSteering: 'anchored' }).lines.run).toEqual(['The stick', 'run']);
+    expect(hintsFor('keyboard', car).lines.run, "the keys' own steering, not touch's").toEqual(['W A S D', 'run']);
+    expect(hintsFor('gamepad', { ...car, layout: 'terriest', steering: 'vehicle' }).lines.run)
+      .toEqual(['Left stick', 'up goes, down brakes and backs up, sideways turns']);
   });
 
   it("keep each kind's record in the profile, so a cleared line stays cleared on the next screen and after a reload", () => {
@@ -208,10 +238,15 @@ describe('the control hints (D-29, L83, M4-Q28)', () => {
     expect(profile.get().hints.keyboard).toBe(0b10);
   });
 
-  it("say how to turn off the Sticky Keys shortcut on the keyboard's panel, on Windows only (C-52)", () => {
+  it("say how to turn off the Sticky Keys shortcut on the keyboard's panel, on Windows only, where Shift zooms (C-52, C-62)", () => {
     const d = pageDevicesFake();
-    const windows = screen(d, host(), true);
+    const h = host();
+    const windows = screen(d, h, true);
     d.use('keyboard', 'run');
+    // Rocket League's layout, the default: Shift does nothing, so Sticky Keys stops no terrier.
+    expect([only(panel(windows), '[data-test="hints-sticky"]').hidden, hintsOf(windows).sticky]).toEqual([true, false]);
+    expect(h.settings.set({ layout: 'terriest' })).toBeNull();
+    run(windows);
     expect(only(panel(windows), '[data-test="hints-sticky"]').hidden).toBe(false);
     expect(hintsOf(windows).sticky).toBe(true);
     windows.layers.forEach((l) => l.dispose?.());

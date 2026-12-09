@@ -52,7 +52,7 @@ import { CELEBRATION, IN_PLAY, KICKOFF_COUNTDOWN, START_COUNTDOWN } from '../../
 import type { Control, InputKind } from '../../src/input/source';
 import type { Inspection } from '../../src/main';
 import type { ResourceCounts } from '../../src/render/stage-types';
-import type { Profile } from '../../src/storage/schema';
+import type { Profile, StoredSettings } from '../../src/storage/schema';
 import type { CueKind } from '../../src/ui/inspect';
 import { countPeerConnections } from './browsers';
 import { installGamepad, PAD, press } from './gamepad';
@@ -686,10 +686,13 @@ export class PracticeRun {
 
   /** Storage as a player's would hold it, the hook, the recorders, the stubbed gamepad for a run that plays
    *  one (from phase 2), then the page, to Home with its heading focused and the pitch prepared behind it,
-   *  and no RTCPeerConnection made (P10). `profile` seeds the profile's other fields: a name, the hints. */
-  async load(url: string, o: { readonly gamepad?: boolean; readonly profile?: Partial<Pick<Profile, 'name' | 'hints'>> } = {}): Promise<Inspection> {
+   *  and no RTCPeerConnection made (P10). `profile` seeds the profile's other fields: a name, the hints;
+   *  `settings` the settings' over the gate's low quality, C-62's controls among them. */
+  async load(url: string, o: {
+    readonly gamepad?: boolean; readonly profile?: Partial<Pick<Profile, 'name' | 'hints'>>; readonly settings?: Partial<StoredSettings>;
+  } = {}): Promise<Inspection> {
     const page = this.page;
-    await seedStorage(page, { profile: { ...o.profile, playerId: ME }, settings: { quality: 'low' } });
+    await seedStorage(page, { profile: { ...o.profile, playerId: ME }, settings: { quality: 'low', ...o.settings } });
     await installHook(page);
     await countPeerConnections(page);
     await recordReady(page);

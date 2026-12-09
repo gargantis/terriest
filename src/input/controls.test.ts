@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { config, derived } from '../config';
-import { barkCount, encodeInput, FRAME_BALL, FRAME_PITCH, frameOf, heldDirection, jumpCount, pounceCount, stepOf, ZOOMIES } from '../core/sim/input';
+import { barkCount, encodeInput, FRAME_BALL, FRAME_NOSE, FRAME_PITCH, frameOf, heldDirection, jumpCount, pounceCount, stepOf, ZOOMIES } from '../core/sim/input';
 import { genesis } from '../core/sim/state';
 import type { ViewMode } from '../render/frame';
 import { stickStepOf } from './anchoring';
-import { Controls, type ControlsOptions } from './controls';
+import { Controls, type ControlsOptions, defaultSteering } from './controls';
 import { Keyboard, type KeyboardScreen } from './keyboard';
 import type { Control, Device, DeviceState, InputKind } from './source';
 
@@ -13,7 +13,9 @@ import type { Control, Device, DeviceState, InputKind } from './source';
 // at most one step a sampled tick; a tap shorter than a tick, through the
 // keyboard; the rebase; the bark gap; the view press; the devices merged; a
 // held direction's input repeating exactly; the holds' spans and the
-// key-to-screen figure from a device's event times.
+// key-to-screen figure from a device's event times. Every device steers
+// anchored unless a test says otherwise; vehicle-style steering, C-62's
+// default for the keys and the pad, has its own tests at the end.
 
 const HEAD = genesis({ packSize: 1, matchMinutes: 1 });
 const UNIT = (2 * Math.PI) / config.stickSteps;
@@ -71,11 +73,12 @@ class FakeDevice implements Device {
   dispose(): void {}
 }
 
-/** Controls over the given devices, the view and the yaw set by the test, the callbacks kept. */
+/** Controls over the given devices, the view and the yaw set by the test, the callbacks kept; every device
+ *  steered anchored unless `o` says otherwise. */
 function controls(o: Partial<ControlsOptions> = {}, ...devices: Device[]) {
   const s = { view: 'ball' as ViewMode, yaw: 0, views: 0, barks: [] as number[], used: [] as [InputKind, Control][] };
   const c = new Controls({
-    view: () => s.view, yaw: () => s.yaw,
+    view: () => s.view, yaw: () => s.yaw, steering: () => 'anchored',
     onView: () => s.views++, onBark: (t) => s.barks.push(t), onUsed: (k, u) => s.used.push([k, u]),
     ...o,
   });
@@ -108,7 +111,8 @@ describe('the press counters (D-10, M4-Q25)', () => {
   it('count a tap shorter than a tick, through the keyboard: down and up between two samples', () => {
     const w = Object.assign(new EventTarget(), { document: Object.assign(new EventTarget(), { visibilityState: 'visible' }) });
     const screen: KeyboardScreen = 'pitch';
-    const keys = new Keyboard(w as unknown as Window, () => {}, () => screen);
+    // terriest's layout, where Space jumps (C-62).
+    const keys = new Keyboard(w as unknown as Window, () => {}, () => screen, undefined, () => 'terriest');
     const { sample } = controls({}, keys);
     const key = (type: string, code: string): void => {
       const e = new Event(type, { cancelable: true });
@@ -443,11 +447,87 @@ describe("the hook's figures", () => {
     ]);
   });
 
+  it('tells onUsed of zoomies held alone on a device steered vehicle-style, which runs forward (C-62)', () => {
+    const keys = new FakeDevice('keyboard');
+    const touch = new FakeDevice('touch');
+    const { s, sample } = controls({ steering: (k) => (k === 'keyboard' ? 'vehicle' : 'anchored') }, keys, touch);
+    touch.zoomies = true;
+    sample(1);
+    keys.zoomies = true;
+    sample(2);
+    expect(s.used, 'anchored touch: zoomies alone is no use (C-61); vehicle-style keys: it is').toEqual([['keyboard', 'zoomies']]);
+  });
+
   it('reports its devices and the view of the last sample', () => {
     const { c, s, sample } = controls({}, new FakeDevice('keyboard'), new FakeDevice('touch'));
     expect(c.inspect()).toMatchObject({ devices: ['keyboard', 'touch'], view: null, lastInput: null, base: null, firstAfterBase: null });
     s.view = 'chase';
     sample(1);
     expect(c.inspect()).toMatchObject({ view: 'chase', lastInput: 0 });
+  });
+});
+
+describe('vehicle-style steering (D-7, C-62)', () => {
+  const vehicle: Partial<ControlsOptions> = { steering: () => 'vehicle' };
+
+  it("sends the nose frame with the device's own step, whatever the view and the camera's yaw", () => {
+    const keys = new FakeDevice('keyboard');
+    const { s, sample } = controls(vehicle, keys);
+    keys.stick(0);
+    expect([stepOf(sample(1)), frameOf(sample(2))], 'W: straight ahead').toEqual([0, FRAME_NOSE]);
+    keys.stick(28);
+    expect(stepOf(sample(3)), 'W and D: forward and right').toBe(28);
+    s.view = 'chase';
+    s.yaw = 1.3;
+    const chase = sample(4);
+    expect([stepOf(chase), frameOf(chase)], 'chase view and a swung camera change nothing').toEqual([28, FRAME_NOSE]);
+    keys.stick(16);
+    expect(stepOf(sample(5)), 'S: back, which brakes and backs up').toBe(16);
+    keys.stick(null);
+    expect(heldDirection(sample(6))).toBe(false);
+  });
+
+  it('runs forward on zoomies held alone, as a car boosts, and only on a device steered vehicle-style', () => {
+    const keys = new FakeDevice('keyboard');
+    const touch = new FakeDevice('touch');
+    const { sample } = controls({ steering: (k) => (k === 'keyboard' ? 'vehicle' : 'anchored') }, keys, touch);
+    touch.zoomies = true;
+    const anchored = sample(1);
+    expect([heldDirection(anchored), (anchored & ZOOMIES) !== 0], 'anchored: zoomies sent, no direction').toEqual([false, true]);
+    keys.zoomies = true;
+    const ahead = sample(2);
+    expect([stepOf(ahead), frameOf(ahead), (ahead & ZOOMIES) !== 0], 'vehicle-style: straight ahead, zooming').toEqual([0, FRAME_NOSE, true]);
+    keys.stick(24);
+    expect(stepOf(sample(3)), "a direction held wins over the zoomies' straight ahead").toBe(24);
+  });
+
+  it('steers each kind by its own scheme, and reads the screen again when an anchored device takes over', () => {
+    const pad = new FakeDevice('gamepad');
+    const touch = new FakeDevice('touch');
+    const { s, sample } = controls({ steering: (k) => (k === 'touch' ? 'anchored' : 'vehicle') }, pad, touch);
+    s.view = 'chase';
+    s.yaw = 0;
+    pad.stick(4);
+    const nose = sample(1);
+    expect([stepOf(nose), frameOf(nose)]).toEqual([4, FRAME_NOSE]);
+    s.yaw = 8 * UNIT;
+    touch.stick(0);
+    const pitch = sample(2);
+    expect([stepOf(pitch), frameOf(pitch)], "touch's anchored read of the screen, the yaw 8 steps round").toEqual([8, FRAME_PITCH]);
+  });
+
+  it("takes the configuration's schemes without the option: vehicle-style for the keys and the pad, anchored on touch", () => {
+    expect([defaultSteering('keyboard'), defaultSteering('gamepad'), defaultSteering('touch')]).toEqual([config.steering, config.steering, config.touchSteering]);
+    expect([config.steering, config.touchSteering]).toEqual(['vehicle', 'anchored']);
+    const keys = new FakeDevice('keyboard');
+    const touch = new FakeDevice('touch');
+    const c = new Controls({ view: () => 'ball', yaw: () => 0 });
+    c.add(keys);
+    c.add(touch);
+    keys.stick(0);
+    expect(frameOf(c.sample(HEAD, 1, 1))).toBe(FRAME_NOSE);
+    keys.stick(null);
+    touch.stick(0);
+    expect(frameOf(c.sample(HEAD, 2, 2))).toBe(FRAME_BALL);
   });
 });

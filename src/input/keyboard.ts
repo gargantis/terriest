@@ -1,12 +1,18 @@
 // The keyboard (PLAN D-29, L77, Q-17, C-34, C-52; M4's design,
 // research/m4/DESIGN.md, §1.21, §4.1, §4.2, §4.8–§4.10): the page's one
 // keydown listener, by event.code, so other layouts play on the same keys
-// (L77). On a pitch screen, a player's with no menu open:
+// (L77). On a pitch screen, a player's with no menu open, by the layout
+// Settings has (C-62):
 // - W, A, S and D give eight directions, screen-relative: W up, A left, S
-//   down, D right, and their diagonals; either Shift is zoomies;
-// - Space jumps, E pounces, Q barks and C switches the view, each a press
-//   on its first keydown, never a repeat, kept until the next read, so a
-//   tap shorter than a tick still counts (D-10).
+//   down, D right, and their diagonals, which the steering the player chose
+//   reads (src/input/anchoring.ts);
+// - Rocket League's layout, the default: Space and C switch the view, E
+//   pounces and Q barks, and Shift does nothing, since terriest has no
+//   powerslide; the mouse's buttons zoom and jump;
+// - terriest's: either Shift is zoomies, and Space jumps, E pounces, Q
+//   barks and C switches the view;
+// - each press counts on its first keydown, never a repeat, kept until the
+//   next read, so a tap shorter than a tick still counts (D-10).
 // Escape, Enter and the arrows become Q-17's UiCommands on every screen, and
 // so do Space on Results and a spectator's C, which cycles what it follows.
 // Defaults: the pitch screens prevent the play keys', so Space never presses
@@ -30,11 +36,12 @@
 // (R-6, src/input/controls.ts).
 // With the host's onPitch, it reads the mouse's buttons too, as one kind of
 // input with the keys (C-61, src/input/mouse.ts): the left button held is
-// zoomies with Shift, and the right button's press a jump with Space's.
+// zoomies, and the right button's press a jump, in either layout.
 // Ports the tuning page's dev/tuning/keyboard.ts and roslambo's
 // bindKeyboard (src/ui/input.ts), with A.2's directions left to
 // src/input/anchoring.ts and the press counters to the controls. New at M4.
 
+import { config, type ControlLayout } from '../config';
 import { MouseButtons } from './mouse';
 import type { Device, DeviceState, UiCommand } from './source';
 
@@ -86,6 +93,7 @@ export class Keyboard implements Device {
   readonly kind = 'keyboard' as const;
   private readonly onUi: (c: UiCommand) => void;
   private readonly uiActive: () => KeyboardScreen;
+  private readonly layout: () => ControlLayout;
   private readonly held = new Set<string>();
   private jump = false;
   private pounce = false;
@@ -97,10 +105,15 @@ export class Keyboard implements Device {
   private readonly mouse: MouseButtons | null;
   private readonly detach: () => void;
 
-  /** onPitch: a press's target is the pitch itself, where the mouse's buttons play (C-61); none without it. */
-  constructor(target: Window, onUi: (c: UiCommand) => void, uiActive: () => KeyboardScreen, onPitch?: (t: EventTarget | null) => boolean) {
+  /** onPitch: a press's target is the pitch itself, where the mouse's buttons play (C-61); none without it.
+   *  layout: Settings' (C-62); the configuration's, if absent. */
+  constructor(
+    target: Window, onUi: (c: UiCommand) => void, uiActive: () => KeyboardScreen, onPitch?: (t: EventTarget | null) => boolean,
+    layout: () => ControlLayout = () => config.controlLayout,
+  ) {
     this.onUi = onUi;
     this.uiActive = uiActive;
+    this.layout = layout;
     this.mouse = onPitch === undefined ? null : new MouseButtons(target, { playing: () => this.uiActive() === 'pitch', onPitch });
     const down = (e: KeyboardEvent): void => this.keydown(e);
     const up = (e: KeyboardEvent): void => this.keyup(e);
@@ -177,7 +190,7 @@ export class Keyboard implements Device {
     if (HELD_CODES.includes(e.code)) this.held.add(e.code);
     let pressed = false;
     if (!e.repeat) {
-      if (e.code === 'Space') pressed = this.jump = true;
+      if (e.code === 'Space') pressed = this.layout() === 'terriest' ? (this.jump = true) : (this.view = true);
       else if (e.code === 'KeyE') pressed = this.pounce = true;
       else if (e.code === 'KeyQ') pressed = this.bark = true;
       else if (e.code === 'KeyC') pressed = this.view = true;
@@ -209,8 +222,9 @@ export class Keyboard implements Device {
     return EIGHTHS[3 * (x + 1) + (y + 1)] ?? null;
   }
 
+  /** Shift, in terriest's layout alone (C-62). */
   private zoomies(): boolean {
-    return this.held.has('ShiftLeft') || this.held.has('ShiftRight');
+    return this.layout() === 'terriest' && (this.held.has('ShiftLeft') || this.held.has('ShiftRight'));
   }
 
   /** The direction and zoomies as one number, to tell whether an event changed them. */

@@ -65,7 +65,7 @@ import type { Control } from '../src/input/source';
 import type { Inspection } from '../src/main';
 import { PAD, setButton, setStick } from './lib/gamepad';
 import { expect, expectWebGL2, test } from './lib/guards';
-import { acceptLeavePrompt, expectStarted, hintsOf, hudOf, markOf, markText, namesInRow, overlayOf, POLL_MS, rowMarks, smallViewport } from './lib/page';
+import { acceptLeavePrompt, CONTROL_CHOICES, expectStarted, hintsOf, hudOf, markOf, markText, namesInRow, overlayOf, POLL_MS, rowMarks, smallViewport } from './lib/page';
 import {
   AFTER_WARM_UP_TICKS, anchorAfter, barksSeen, BOT, clearReadyStates, copiedFrom, emulateHidden, expectBotFirst, expectFocusOnce, expectGaugeShort,
   expectNothingContacted, FIRST_GOAL_MS, focused, gaugeSeen, kickoffWhistles, lastInputBy, PracticeRun, readoutSeen, RESULTS_MS, SHOWN_MS, topAt,
@@ -538,7 +538,7 @@ test('every control on the keyboard and the gamepad, to the first confirmed goal
     await dpad(run, PAD.down, ['propose', 'join', 'practice', 'settings'], 'Home');
     await run.pad(PAD.start, "Settings, by the pad's Start");
     await run.until((i) => i.screen === 'settings', { what: "Settings, by the pad's Start", timeoutMs: SHOWN_MS });
-    await dpad(run, PAD.down, ['quality-high', 'quality-low', 'sound', 'names', 'ball-view', 'calm-camera', 'mirror-touch', 'hints-again'], 'Settings');
+    await dpad(run, PAD.down, ['quality-high', 'quality-low', 'sound', 'names', 'ball-view', 'calm-camera', 'mirror-touch', ...CONTROL_CHOICES, 'hints-again'], 'Settings');
     await run.pad(PAD.start, "Show control hints again, by the pad's Start");
     await expect(page.locator('[data-test="settings-message"]'), 'Show control hints again, said').toHaveText(HINTS_AGAIN, { timeout: SHOWN_MS });
     // Said where it's seen, at the window's foot, though the status line sits below the screen's fold (P4).

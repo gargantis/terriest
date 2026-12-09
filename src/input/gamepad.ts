@@ -6,12 +6,20 @@
 // frames, so its input doesn't depend on the frame rate (C-6). A press is a
 // rising edge between two polls, so each counts once however often the pad
 // is read, which the specs' stub relies on (§1.62).
-// - On a player's pitch screen with no menu open: the left stick runs, with
-//   the stick's dead zone and steps, its step with half-step hysteresis
-//   (src/input/anchoring.ts's stickStepOf); the bottom face button (0)
-//   jumps, the left (2) pounces, the top (3) barks, the right shoulder (5)
-//   switches the view, each press kept until the next read; the right
-//   trigger (7) is zoomies past gamepadTriggerFraction of its travel.
+// - On a player's pitch screen with no menu open, by the layout Settings
+//   has (C-62), each press kept until the next read, a trigger held past
+//   gamepadTriggerFraction of its travel, and a direction's step with
+//   half-step hysteresis (src/input/anchoring.ts's stickStepOf):
+//   - Rocket League's, the default: under vehicle-style steering the right
+//     trigger (7) is forward and the left (6) back, and the left stick's x,
+//     past the dead zone, turns, so the direction is the angle of (turn,
+//     throttle); under anchored steering the left stick runs; the bottom
+//     face button (0) jumps, the right (1) is zoomies, the left (2)
+//     pounces, the top (3) switches the view and the right shoulder (5)
+//     barks;
+//   - terriest's: the left stick runs, past its dead zone; the bottom face
+//     button jumps, the left pounces, the top barks, the right shoulder
+//     switches the view, and the right trigger is zoomies.
 // - Menus (Q-17): the d-pad (12–15) moves, Start (9) presses the focused
 //   button, Back (8) opens and closes the menu, on every screen; on Results
 //   the bottom face button presses too, and for a spectator the shoulders
@@ -24,14 +32,14 @@
 // at Inspection's top level, since the pad lives as long as the page
 // (§1.40). New at M4.
 
-import { config } from '../config';
+import { config, type ControlLayout, type PlayerSteering } from '../config';
 import type { Clock } from '../ui/clock';
 import { stickStepOf } from './anchoring';
 import type { KeyboardScreen } from './keyboard';
 import type { Device, DeviceState, GamepadInspection, UiCommand } from './source';
 
 /** The standard mapping's buttons that M4 reads (D-29), by the W3C Gamepad's numbering, which no one
- *  tunes: what each does. */
+ *  tunes: what each does in terriest's layout, and the menus' (PAD_LAYOUTS has both layouts, C-62). */
 export const PAD = {
   jump: 0, // the bottom face button; on Results, a press too
   pounce: 2, // the left face button
@@ -46,6 +54,22 @@ export const PAD = {
   left: 14,
   right: 15,
 } as const;
+
+/** The standard mapping's face buttons, shoulders and triggers, by where they are (C-62). */
+const BUTTON = {
+  bottom: PAD.jump, right: 1, left: PAD.pounce, top: PAD.bark, rightShoulder: PAD.view, leftTrigger: 6, rightTrigger: PAD.zoomies,
+} as const;
+
+/** What each layout's buttons do on the pitch (C-62): the presses, and the button held for zoomies. */
+export const PAD_LAYOUTS: Readonly<Record<ControlLayout, {
+  readonly jump: number; readonly pounce: number; readonly bark: number; readonly view: number; readonly zoomies: number;
+}>> = {
+  'rocket-league': { jump: BUTTON.bottom, zoomies: BUTTON.right, pounce: BUTTON.left, view: BUTTON.top, bark: BUTTON.rightShoulder },
+  terriest: { jump: BUTTON.bottom, pounce: BUTTON.left, bark: BUTTON.top, view: BUTTON.rightShoulder, zoomies: BUTTON.rightTrigger },
+};
+
+/** Rocket League's throttle under vehicle-style steering: the right trigger forward, the left back (C-62). */
+export const PAD_THROTTLE = { forward: BUTTON.rightTrigger, back: BUTTON.leftTrigger } as const;
 
 /** The standard mapping's buttons, the home button (16) last. */
 const BUTTON_COUNT = 17;
@@ -78,6 +102,9 @@ export interface GamepadOptions {
   readonly hidden?: () => boolean;
   /** The pads: navigator.getGamepads()'s, by default. */
   readonly pads?: () => readonly (PadLike | null | undefined)[];
+  /** Settings' layout and the pad's steering (C-62): the configuration's, if absent. */
+  readonly layout?: () => ControlLayout;
+  readonly steering?: () => PlayerSteering;
 }
 
 /** The pads navigator.getGamepads() reports; none where it can't, a permissions policy refusing it among
@@ -199,15 +226,23 @@ export class Gamepad implements Device {
     let step: number | null = null;
     let zoomies = false;
     if (pad !== null && screen === 'pitch' && !hidden) {
+      const layout = this.layout();
+      const held = (b: number): boolean => (pad.buttons[b]?.value ?? 0) > config.gamepadTriggerFraction;
       const x = axis(pad.axes[0]);
       const y = axis(pad.axes[1]);
-      // Screen y down, as the stick's axes report it: counter-clockwise from screen up.
-      if (Math.hypot(x, y) > config.stickDeadZoneFraction) {
-        const a = Math.atan2(-x, -y);
-        direction = a < 0 ? a + TURN : Math.abs(a); // in [0, 2π), straight up 0, never −0
-        step = stickStepOf(direction, this.step, config.stickSteps, config.stickHysteresisSteps);
+      // Counter-clockwise from screen up, in [0, 2π), straight up 0, never −0.
+      const angle = (a: number): number => (a < 0 ? a + TURN : Math.abs(a));
+      if (layout === 'rocket-league' && (this.o.steering?.() ?? config.steering) === 'vehicle') {
+        // Rocket League's throttle and wheel: forward up the screen, a turn to the left counter-clockwise.
+        const throttle = (held(PAD_THROTTLE.forward) ? 1 : 0) - (held(PAD_THROTTLE.back) ? 1 : 0);
+        const turn = Math.abs(x) > config.stickDeadZoneFraction ? -x : 0;
+        if (throttle !== 0 || turn !== 0) direction = angle(Math.atan2(turn, throttle));
+      } else if (Math.hypot(x, y) > config.stickDeadZoneFraction) {
+        // Screen y down, as the stick's axes report it.
+        direction = angle(Math.atan2(-x, -y));
       }
-      zoomies = (pad.buttons[PAD.zoomies]?.value ?? 0) > config.gamepadTriggerFraction;
+      if (direction !== null) step = stickStepOf(direction, this.step, config.stickSteps, config.stickHysteresisSteps);
+      zoomies = held(PAD_LAYOUTS[layout].zoomies);
     }
     if (step !== this.step || zoomies !== this.zoomies) this.changedAt ??= now;
     this.direction = direction;
@@ -218,11 +253,12 @@ export class Gamepad implements Device {
   /** A button's rising edge: a play press on a player's pitch, and the command it makes on this screen. */
   private edge(i: number, now: number, screen: KeyboardScreen, sampling: boolean): void {
     if (screen === 'pitch') {
-      if (i === PAD.jump) this.jump = true;
-      else if (i === PAD.pounce) this.pounce = true;
-      else if (i === PAD.bark) this.bark = true;
-      else if (i === PAD.view) this.view = true;
-      if (i === PAD.jump || i === PAD.pounce || i === PAD.bark || i === PAD.view) this.changedAt ??= now;
+      const play = PAD_LAYOUTS[this.layout()];
+      if (i === play.jump) this.jump = true;
+      else if (i === play.pounce) this.pounce = true;
+      else if (i === play.bark) this.bark = true;
+      else if (i === play.view) this.view = true;
+      if (i === play.jump || i === play.pounce || i === play.bark || i === play.view) this.changedAt ??= now;
     }
     const kind = command(i, screen);
     if (kind === null) return;
@@ -238,6 +274,10 @@ export class Gamepad implements Device {
   private flush(): void {
     this.cancelFlush = null;
     for (const c of this.queue.splice(0)) this.o.onUi(c);
+  }
+
+  private layout(): ControlLayout {
+    return this.o.layout?.() ?? config.controlLayout;
   }
 
   /** The first connected pad with the standard mapping, the only one whose buttons M4 knows. */

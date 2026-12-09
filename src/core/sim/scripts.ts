@@ -453,13 +453,17 @@ const POUNCES: ScriptSpec = placed('pounces and tumbles', POUNCE_SCENE, 3000, { 
 const NOSE_STEPS = [0, 0, 4, 28, 16, 20, 12, 8, 24, 2, 30, 0] as const;
 
 /** Vehicle-style steering: pack A's rank 0 drives forward, reverses, turns
- *  on its spot to the left, then arcs right; everyone else, and it after,
- *  drives seeded spells of the nose frame's steps, some with zoomies. */
+ *  on its spot to the left, then arcs right, at full throttle and a part
+ *  turn, step 30: since C-62 a diagonal is full throttle and the whole
+ *  turn, which at the nose rate turns faster than the drive builds speed,
+ *  so step 28 skids round a tight circle rather than arcing. Everyone
+ *  else, and it after, drives seeded spells of the nose frame's steps,
+ *  the diagonals among them, some with zoomies. */
 const NOSE_SCENE: Scene = {
   name: 'nose frame', packSize: 2, phase: IN_PLAY, mirrored: false, // not a setting: the scene's size
   input: (pack, rank, t) => {
     const k = 2 * rank + pack;
-    if (k === 0 && t <= 240) return encodeInput({ step: [0, 16, 8, 28][Math.floor((t - 1) / 60)]!, frame: FRAME_NOSE });
+    if (k === 0 && t <= 240) return encodeInput({ step: [0, 16, 8, 30][Math.floor((t - 1) / 60)]!, frame: FRAME_NOSE });
     const h = mix(mix(25, k), Math.floor(t / 37)); // not a setting: the seed and the spell
     if ((h & 7) === 0) return NOTHING;
     const step = NOSE_STEPS[(h >>> 3) % NOSE_STEPS.length]!;
@@ -535,8 +539,9 @@ const pinch = (name: string, scene: Scene, more: Coverage = {}): ScriptSpec =>
     { tick: 1500, what: 'still mirrored', holds: isMirrored },
   ]);
 
-/** The house-rules run's seed, picked so that it scores, pounces, tumbles and zooms (design §7.1). */
-const HOUSE_RULES_SEED = 2; // not a setting: the run's seed
+/** The house-rules run's seed, picked so that it scores, pounces, tumbles and zooms (design §7.1): 1 since
+ *  C-62's full-throttle diagonals in the nose frame, under which seed 2 went to overtime without a goal. */
+const HOUSE_RULES_SEED = 1; // not a setting: the run's seed
 
 // --- The suite ---
 
@@ -546,8 +551,9 @@ const HOUSE_RULES_SEED = 2; // not a setting: the run's seed
 export const GOLDEN_SCRIPTS: readonly ScriptSpec[] = [
   // A kickoff after a goal, not the overtime kickoff's countdown, which sets the same phase.
   seededMatch('match 1', 1, 1, 4500, 1, { goals: 1, phases: SCORING_MATCH, overtime: false }), // not a setting: the run's shape
-  // Seed 9 since M2's slip release (bots-F4): at seed 1 it no longer scored.
-  seededMatch('match 4', 4, 1, 4500, 9, { goals: 1, pounces: 1, tumbles: 1, zooms: 1, phases: SCORING_MATCH, overtime: false }), // not a setting: the run's shape
+  // Seed 9 from M2's slip release (bots-F4), when seed 1 no longer scored; seed 1 again from C-62's
+  // full-throttle diagonals in the nose frame, under which seed 9 went to overtime without a goal.
+  seededMatch('match 4', 4, 1, 4500, 1, { goals: 1, pounces: 1, tumbles: 1, zooms: 1, phases: SCORING_MATCH, overtime: false }), // not a setting: the run's shape
   REGULATION_END,
   OVERTIME,
   ROSTER,

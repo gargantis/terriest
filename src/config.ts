@@ -18,6 +18,11 @@
 
 /** Steering schemes (Configuration: Steering; D-7). */
 export type Steering = 'anchored' | 'screen-relative' | 'vehicle';
+/** The schemes a player can choose in Settings: vehicle-style, as a car's keys are, or anchored (C-62). */
+export type PlayerSteering = Extract<Steering, 'anchored' | 'vehicle'>;
+/** Which key or button does what (C-62): Rocket League's, Space the view and the pad's triggers the
+ *  throttle, or terriest's own, Space a jump and Shift zoomies. */
+export type ControlLayout = 'rocket-league' | 'terriest';
 /** Render quality (D-33). */
 export type RenderQuality = 'high' | 'low';
 /** A point on the floor, in metres from the centre spot (D-4). */
@@ -102,7 +107,9 @@ export const config = deepFreeze({
   turnRateTurnsPerSecond: 2,
   noseTurnRateTurnsPerSecond: 1, // vehicle-style steering's (D-7)
   noseReverseMetresPerSecond: 3,
-  steering: 'anchored' as Steering, // what the controls send (D-7, D-29)
+  steering: 'vehicle' as PlayerSteering, // what the keyboard and the gamepad send, until a player chooses (D-7, D-29, C-62)
+  touchSteering: 'anchored' as PlayerSteering, // what touch sends, until a player chooses (C-62)
+  controlLayout: 'rocket-league' as ControlLayout, // the keys' and buttons' jobs, until a player chooses (C-62)
   zoomiesFullSeconds: 3, // of zoomies from a full meter
   zoomiesRefillSeconds: 6, // to refill from empty
   zoomiesMeterUnitsPerTick: 2, // the meter counts half-ticks (A.1)

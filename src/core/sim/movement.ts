@@ -75,9 +75,13 @@ function resolveOne(sim: Sim, s: MatchState, T: Terrier, t: number): void {
   if (held) {
     const stepAngle = (cur & STEP_MASK) * STEP_UNITS;
     if (frame === FRAME_NOSE) {
+      // The step's forward and sideways parts, each over the larger, so a
+      // diagonal is full throttle and a full turn, as a car's keys are
+      // (C-62): forward and left together run and turn at the whole rate.
       dir(stepAngle, d);
-      const f = d[0]!;
-      const side = d[1]!;
+      const most = Math.max(Math.abs(d[0]!), Math.abs(d[1]!));
+      const f = d[0]! / most;
+      const side = d[1]! / most;
       if (turn && T.lunge === 0) T.heading = (T.heading + Math.round(side * P.noseTurnPerTick)) >>> 0;
       dir(T.heading, d);
       tx = d[0]!;

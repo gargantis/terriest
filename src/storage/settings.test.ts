@@ -23,8 +23,15 @@ const stored = (kv: MemoryStorage): unknown => JSON.parse(kv.data.get(SETTINGS_K
 describe('the settings (A.3, PLAN §11)', () => {
   it("starts at PLAN §11's defaults, the nulls resolved by their rules", () => {
     const s = new SettingsStore(new MemoryStorage(), env({ on: false }));
-    expect(s.stored()).toEqual({ v: 1, relays: [], turn: [], names: false, ballView: true, calmCamera: null, mirrorTouch: false, sound: true, quality: null });
-    expect(s.get()).toEqual({ v: 1, relays: [], turn: [], names: false, ballView: true, calmCamera: false, mirrorTouch: false, sound: true, quality: 'high' });
+    // C-62's: steering like a car on the keys and the pad, where you point on touch, and Rocket League's layout.
+    const controls = { steering: 'vehicle', touchSteering: 'anchored', layout: 'rocket-league' } as const;
+    expect(s.stored()).toEqual({
+      v: 1, relays: [], turn: [], names: false, ballView: true, calmCamera: null, mirrorTouch: false, sound: true, quality: null, ...controls,
+    });
+    expect(s.get()).toEqual({
+      v: 1, relays: [], turn: [], names: false, ballView: true, calmCamera: false, mirrorTouch: false, sound: true, quality: 'high', ...controls,
+    });
+    expect([config.steering, config.touchSteering, config.controlLayout]).toEqual([controls.steering, controls.touchSteering, controls.layout]);
     expect(new SettingsStore(new MemoryStorage(), env({ on: true }, 'low')).get()).toMatchObject({ calmCamera: true, quality: 'low' });
     expect(config.renderQualityDefault).toBe('high');
   });
@@ -85,10 +92,16 @@ describe('the settings (A.3, PLAN §11)', () => {
     const raw = JSON.stringify({
       v: 1, relays: ['wss://ok.example.org', 'http://no.example.org', 7], turn: [{ urls: 'turn:ok', username: 'u', credential: 'c' }, { urls: 'x' }],
       names: 'yes', ballView: false, calmCamera: 'maybe', mirrorTouch: true, sound: null, quality: 'ultra',
+      steering: 'screen-relative', touchSteering: 'vehicle', layout: 'qwerty',
     });
     expect(parseSettings(raw)).toEqual({
       v: 1, relays: ['wss://ok.example.org'], turn: [{ urls: 'turn:ok', username: 'u', credential: 'c' }],
       names: false, ballView: false, calmCamera: null, mirrorTouch: true, sound: true, quality: null,
+      steering: 'vehicle', touchSteering: 'vehicle', layout: 'rocket-league',
+    });
+    // A browser that stored its settings before C-62: the configuration's steering and layout.
+    expect(parseSettings(JSON.stringify({ v: 1, sound: false, quality: 'low' }))).toMatchObject({
+      sound: false, quality: 'low', steering: 'vehicle', touchSteering: 'anchored', layout: 'rocket-league',
     });
     for (const bad of [null, '{nope', '[]', JSON.stringify({ v: 2, sound: false })]) expect(parseSettings(bad), `${bad}`).toEqual(DEFAULT_SETTINGS);
     expect(parseSettings(JSON.stringify({ v: 1, relays: Array.from({ length: 12 }, (_, k) => `wss://r${k}.example.org`) })).relays).toHaveLength(10);
@@ -204,7 +217,9 @@ describe("the settings' subscribers (PLAN §11: what applies at once)", () => {
     const change = { sound: false, stray: 1, turn: [{ ...turn, note: 'kept nowhere' }] } as unknown as Partial<StoredSettings>;
     expect(s.set(change)).toBeNull();
     const written = stored(kv) as Record<string, unknown>;
-    expect(Object.keys(written)).toEqual(['v', 'relays', 'turn', 'names', 'ballView', 'calmCamera', 'mirrorTouch', 'sound', 'quality']);
+    expect(Object.keys(written)).toEqual([
+      'v', 'relays', 'turn', 'names', 'ballView', 'calmCamera', 'mirrorTouch', 'sound', 'quality', 'steering', 'touchSteering', 'layout',
+    ]);
     expect(written['turn']).toEqual([turn]);
     expect(s.stored().turn).toEqual([turn]);
     // A flag is on or off: a null there is a mistake, said and stored nowhere, never read as "no change".
@@ -216,6 +231,12 @@ describe("the settings' subscribers (PLAN §11: what applies at once)", () => {
     expect([s.stored().quality, s.stored().calmCamera, (stored(kv) as StoredSettings).quality]).toEqual([null, null, null]);
     expect(s.set({ names: undefined } as unknown as Partial<StoredSettings>)).toBeNull(); // undefined: no change
     expect(s.stored()).toEqual({ ...DEFAULT_SETTINGS, turn: [turn], sound: false });
+    // Steering and the layout are one of the choices Settings offers, never anything else (C-62).
+    for (const bad of [{ steering: 'screen-relative' }, { touchSteering: null }, { layout: 'qwerty' }]) {
+      expect(s.set(bad as unknown as Partial<StoredSettings>), JSON.stringify(bad)).toMatch(/^(?:Steering|The keys and buttons) /);
+    }
+    expect(s.set({ steering: 'anchored', touchSteering: 'vehicle', layout: 'terriest' })).toBeNull();
+    expect(stored(kv)).toMatchObject({ steering: 'anchored', touchSteering: 'vehicle', layout: 'terriest' });
   });
 });
 

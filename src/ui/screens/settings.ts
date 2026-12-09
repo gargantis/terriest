@@ -10,6 +10,9 @@
 //   closes);
 // - sound, names over the other terriers, the calmer camera and the
 //   mirrored touch layout apply at once, through the store's subscribers;
+// - the steering, for keys and the gamepad and for touch, and which key or
+//   button does what, Rocket League's or terriest's, apply at once, read
+//   at each sample and each press (C-62);
 //   start in ball view from the next match, as the screen says;
 // - each control shows the setting in force, so the calmer camera shows
 //   the system's reduced-motion preference until the player chooses, and
@@ -38,7 +41,7 @@
 // terriest's settings and checks as typed. New at M4 (phase 1's minimal
 // screen); phase 2's settings builder completed it and added the panel.
 
-import type { RenderQuality } from '../../config';
+import type { ControlLayout, PlayerSteering, RenderQuality } from '../../config';
 import type { Profile, ProfileSource, Settings, SettingsSource, StoredSettings, TurnServer } from '../../storage/schema';
 import { RELAYS_MAX, relaysProblem, type TurnField, turnProblemAt } from '../../storage/settings';
 import { h, setShown, setText } from '../dom';
@@ -86,6 +89,29 @@ export const APPLIES = {
 const QUALITIES: readonly { readonly value: RenderQuality; readonly label: string }[] = [
   { value: 'high', label: 'High' },
   { value: 'low', label: 'Low: a lower resolution and simpler effects, for a slower device' },
+];
+
+/** The steering a player can choose (C-62): for keys and the gamepad, and for touch. */
+const STEERING: readonly { readonly value: PlayerSteering; readonly label: string }[] = [
+  { value: 'vehicle', label: 'Like a car, as in Rocket League: forward and back go and brake, left and right turn' },
+  { value: 'anchored', label: 'Where you point: your terrier runs the way you press, at the ball in ball view' },
+];
+const TOUCH_STEERING: readonly { readonly value: PlayerSteering; readonly label: string }[] = [
+  { value: 'anchored', label: 'Where you point: your terrier runs the way you push the stick' },
+  { value: 'vehicle', label: 'Like a car: up and down go and brake, left and right turn' },
+];
+/** Which key or button does what (C-62). */
+const LAYOUTS: readonly { readonly value: ControlLayout; readonly label: string }[] = [
+  {
+    value: 'rocket-league',
+    label: 'Rocket League’s: Space switches the view and the mouse buttons zoom and jump; on a gamepad the right trigger goes, ' +
+      'the left brakes, the right face button zooms and the top one switches the view',
+  },
+  {
+    value: 'terriest',
+    label: 'terriest’s own: Space jumps, Shift zooms and C switches the view; on a gamepad the left stick runs and the right ' +
+      'trigger zooms',
+  },
 ];
 
 /** The relays a player typed: one a line, spaces and commas also parting them (roslambo's). */
@@ -149,6 +175,20 @@ function settingsBody(host: SettingsHost, where: 'home' | 'match'): Body {
     });
     return { value: q.value, radio, label: h('label', { class: 'check' }, radio, h('span', {}, q.label)) };
   });
+
+  // --- Steering and the keys' layout (C-62) ---
+  const choices = <V extends string>(
+    name: string, options: readonly { readonly value: V; readonly label: string }[], current: V, set: (v: V) => Partial<StoredSettings>,
+  ): { readonly value: V; readonly radio: HTMLInputElement; readonly label: HTMLLabelElement }[] => options.map((o) => {
+    const radio = h('input', { type: 'radio', name, value: o.value, checked: current === o.value, 'data-test': `${name}-${o.value}` });
+    radio.addEventListener('change', () => {
+      if (radio.checked) store(set(o.value));
+    });
+    return { value: o.value, radio, label: h('label', { class: 'check' }, radio, h('span', {}, o.label)) };
+  });
+  const steering = choices('steering', STEERING, now.steering, (v) => ({ steering: v }));
+  const touchSteering = choices('touch-steering', TOUCH_STEERING, now.touchSteering, (v) => ({ touchSteering: v }));
+  const layout = choices('layout', LAYOUTS, now.layout, (v) => ({ layout: v }));
 
   // --- The checks ---
   const check = (on: boolean, test: string, set: (on: boolean) => Partial<StoredSettings>, described: HTMLElement | null = null): HTMLInputElement => {
@@ -231,6 +271,9 @@ function settingsBody(host: SettingsHost, where: 'home' | 'match'): Body {
     row(ballView, 'Start each match in ball view'), ballViewNote,
     row(calm, 'A calmer camera, which swings more gently, in both views'), calmNote,
     row(mirror, 'Mirrored touch controls, with the stick on the right'),
+    h('fieldset', {}, h('legend', {}, 'Steering with keys or a gamepad'), ...steering.map((c) => c.label)),
+    h('fieldset', {}, h('legend', {}, 'Steering on a touch screen'), ...touchSteering.map((c) => c.label)),
+    h('fieldset', {}, h('legend', {}, 'Keys and buttons'), ...layout.map((c) => c.label)),
     h('div', { class: 'row' }, hintsAgain),
     h('fieldset', {}, h('legend', {}, 'Connections'), connectionsNote,
       h('label', { class: 'field' }, h('span', {}, `Extra relays beside the built-in ones: up to ${RELAYS_MAX}, one wss:// address a line`), relays),
@@ -251,10 +294,16 @@ function settingsBody(host: SettingsHost, where: 'home' | 'match'): Body {
     ballView.checked = s.ballView;
     calm.checked = s.calmCamera;
     mirror.checked = s.mirrorTouch;
+    for (const c of steering) c.radio.checked = s.steering === c.value;
+    for (const c of touchSteering) c.radio.checked = s.touchSteering === c.value;
+    for (const c of layout) c.radio.checked = s.layout === c.value;
     setShown(calmNote, host.settings.stored().calmCamera === null);
   };
   const stop = host.settings.subscribe(sync);
-  const controls = [...qualities.map((q) => q.radio), sound, names, ballView, calm, mirror, hintsAgain];
+  const controls = [
+    ...qualities.map((q) => q.radio), sound, names, ballView, calm, mirror,
+    ...[...steering, ...touchSteering, ...layout].map((c) => c.radio), hintsAgain,
+  ];
   return { form, message, controls, dispose: stop };
 }
 

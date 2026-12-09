@@ -1,9 +1,10 @@
 // The settings (M4's design, research/m4/DESIGN.md, §1.33, §6; PLAN §10,
 // §11, A.3): extra signalling relays and the player's own TURN server,
 // checked as typed; names over the terriers, start in ball view, the calmer
-// camera, the mirrored touch layout, sound and the render quality, under one
-// key, every change one write of the whole object (A.3), A.3's fields and
-// no others. calmCamera and quality stay null until the player chooses,
+// camera, the mirrored touch layout, sound, the render quality, and the
+// steering, for keys and the pad and for touch, and which key or button does
+// what (C-62), under one key, every change one write of the whole object
+// (A.3), A.3's fields and no others. calmCamera and quality stay null until the player chooses,
 // and get() resolves them each time, by prefers-reduced-motion and the
 // device's default quality, so a later change of the system's preference
 // still applies. Subscribers hear the settings in force after every
@@ -19,7 +20,7 @@
 // fields. New at M4; phase 2's settings builder added the subscribers'
 // rules, the system's preference and the exported checks.
 
-import { config, type RenderQuality } from '../config';
+import { config, type ControlLayout, type PlayerSteering, type RenderQuality } from '../config';
 import { browserStorage, type KeyValue, tryWrite } from './kv';
 import { DEFAULT_SETTINGS, type Settings, SETTINGS_KEY, type SettingsSource, type StoredSettings, type TurnServer } from './schema';
 
@@ -101,6 +102,11 @@ export function turnProblem(t: TurnServer): string | null {
 }
 
 const isQuality = (q: unknown): q is RenderQuality => typeof q === 'string' && Object.hasOwn(config.renderQuality, q);
+/** The schemes and layouts a player can choose (C-62). */
+const STEERINGS: readonly PlayerSteering[] = ['vehicle', 'anchored'];
+const LAYOUTS: readonly ControlLayout[] = ['rocket-league', 'terriest'];
+const isSteering = (x: unknown): x is PlayerSteering => STEERINGS.includes(x as PlayerSteering);
+const isLayout = (x: unknown): x is ControlLayout => LAYOUTS.includes(x as ControlLayout);
 
 function isTurn(t: unknown): t is TurnServer {
   if (typeof t !== 'object' || t === null) return false;
@@ -121,6 +127,8 @@ function problemOf(s: StoredSettings): string | null {
   for (const k of ['names', 'ballView', 'mirrorTouch', 'sound'] as const) if (typeof s[k] !== 'boolean') return `${k} is on or off.`;
   if (s.calmCamera !== null && typeof s.calmCamera !== 'boolean') return 'The calmer camera is on, off or the system’s choice.';
   if (s.quality !== null && !isQuality(s.quality)) return 'The render quality is high or low.';
+  if (!isSteering(s.steering) || !isSteering(s.touchSteering)) return 'Steering is like a car or where you point.';
+  if (!isLayout(s.layout)) return 'The keys and buttons are Rocket League’s or terriest’s.';
   return null;
 }
 
@@ -146,6 +154,9 @@ function changed(s: StoredSettings, c: Partial<StoredSettings>): StoredSettings 
     mirrorTouch: pick('mirrorTouch'),
     sound: pick('sound'),
     quality: pick('quality'),
+    steering: pick('steering'),
+    touchSteering: pick('touchSteering'),
+    layout: pick('layout'),
   };
 }
 
@@ -175,6 +186,9 @@ export function parseSettings(raw: string | null): StoredSettings {
     mirrorTouch: flag('mirrorTouch'),
     sound: flag('sound'),
     quality: isQuality(o['quality']) ? o['quality'] : null,
+    steering: isSteering(o['steering']) ? o['steering'] : d.steering,
+    touchSteering: isSteering(o['touchSteering']) ? o['touchSteering'] : d.touchSteering,
+    layout: isLayout(o['layout']) ? o['layout'] : d.layout,
   });
 }
 

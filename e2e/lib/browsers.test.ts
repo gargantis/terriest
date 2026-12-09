@@ -4,6 +4,7 @@ import { personId } from '../../src/core/bot/bot-id';
 import type { NetReport } from '../../src/nettest-params';
 import { DEFAULT_SETTINGS, PROFILE_KEY, SETTINGS_KEY } from '../../src/storage/schema';
 import { type AppPageOptions, type Engine, expectClosedAtUnload, type NetPage, openAppPage, type UnloadLook, waitFor, watchUnload } from './browsers';
+import { SPEC_CONTROLS } from './page';
 
 // The networked specs' wait (e2e/lib/browsers.ts's waitFor; M4's design
 // §9.1): a look at each page's report every poll until what's waited for
@@ -154,7 +155,7 @@ describe('openAppPage: a normal page of the built app in a launched browser (§9
     expect(json(g, PROFILE_KEY), 'the profile, as a player’s stored one (M4-Q4)').toEqual({
       v: 1, playerId: personId(7, 2), name: 'WebKit', coat: 2, hints: { keyboard: 0, touch: 0, gamepad: 0 },
     });
-    expect(json(g, SETTINGS_KEY), 'the settings: the gate’s low quality (D-33)').toEqual({ ...DEFAULT_SETTINGS, quality: 'low' });
+    expect(json(g, SETTINGS_KEY), 'the settings: the gate’s low quality (D-33), and terriest’s own controls (C-62)').toEqual({ ...DEFAULT_SETTINGS, ...SPEC_CONTROLS, quality: 'low' });
     expect(g.window.terriestTest, 'the hook: the local relay alone, ICE local (M4-Q3)').toEqual({ relay: RELAY, ice: 'local' });
     expect(g.navigator.getGamepads, 'no pad unless asked').toBeUndefined();
     expect(seen.gotos, 'loaded at base + fragment').toEqual([`${BASE}#join=K7QM2XDP4TR8WHZN3VBC7`]);
@@ -176,7 +177,7 @@ describe('openAppPage: a normal page of the built app in a launched browser (§9
     expect([seen.contextOptions, app.engine, seen.gotos]).toEqual([{ viewport: { width: 915, height: 412 } }, 'chromium', [BASE]]);
     expect([order, seen.steps.at(-2)], "the spec's own step before the load").toEqual([['before load, 0 loads'], 'goto']);
     // The seed only where the key is absent, as a reload finds what the page stored (M4-Q4).
-    expect([json(g, PROFILE_KEY), json(g, SETTINGS_KEY)]).toEqual([JSON.parse(stored[PROFILE_KEY]!), { ...DEFAULT_SETTINGS, quality: 'low' }]);
+    expect([json(g, PROFILE_KEY), json(g, SETTINGS_KEY)]).toEqual([JSON.parse(stored[PROFILE_KEY]!), { ...DEFAULT_SETTINGS, ...SPEC_CONTROLS, quality: 'low' }]);
     const pads = g.navigator.getGamepads?.() as readonly ({ mapping: string; buttons: unknown[] } | null)[] | undefined;
     expect([pads?.length, pads?.[0]?.mapping, pads?.[0]?.buttons.length], "the stub's one standard pad").toEqual([4, 'standard', 17]);
     // Without a name, a first visit's empty one; the coat as given.

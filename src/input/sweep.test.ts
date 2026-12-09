@@ -59,7 +59,8 @@ function sweptTurn(seconds: number, calmer: boolean, to = LEFT): number {
   const rig = new CameraRig();
   rig.snap('chase', rigInput(s, T));
   const stick = new Stick();
-  const controls = new Controls({ view: () => 'chase', yaw: () => rig.yaw });
+  // Anchored steering, whose chase-view re-read this sweeps (C-62 leaves it a player's choice).
+  const controls = new Controls({ view: () => 'chase', yaw: () => rig.yaw, steering: () => 'anchored' });
   controls.add(stick);
   const p = rigParams(calmer);
   const d = config.inputDelayTicks;

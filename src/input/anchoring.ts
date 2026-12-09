@@ -1,6 +1,11 @@
-// Anchored steering (PLAN D-7, D-29, Q-19, C-24, L74, L75; M4's design,
+// Steering (PLAN D-7, D-29, Q-19, C-24, C-62, L74, L75; M4's design,
 // research/m4/DESIGN.md, §1.24, §4.5): what a held direction sends, as A.2's
-// step and frame.
+// step and frame, by the scheme the player chose for the device (C-62).
+// - Vehicle-style steering sends the nose frame (A.2's frame 2) with the
+//   device's step: forward, up the screen or the stick, is the throttle,
+//   back brakes and backs up, and the sides turn, whatever the view and the
+//   camera do (D-7). Nothing is kept.
+// Anchored steering:
 // - Ball view sends the ball frame (A.2's frame 1) with the screen step:
 //   forward, up the screen, is the line to the ball, so W runs at it, S
 //   away, and A and D circle it (L74). The camera's yaw doesn't enter it.
@@ -12,20 +17,19 @@
 //   the same steps, so a stick's small corrections turn the terrier with the
 //   stick, without the camera's swing (C-24). A key's directions are 45°
 //   apart, so every change of keys reads the screen again.
-// - A stick's angle is quantised with half-step hysteresis (D-10, L342): the
-//   nearest step, kept while the angle stays within stickHysteresisSteps
-//   past its edges, so a wobble doesn't change the input and prediction
-//   holds.
+// Under either scheme, a stick's angle is quantised with half-step
+// hysteresis (D-10, L342): the nearest step, kept while the angle stays
+// within stickHysteresisSteps past its edges, so a wobble doesn't change the
+// input and prediction holds.
 // Angles are screen-relative radians counter-clockwise from screen up, as
 // source.ts's DeviceState gives them; the yaw is the rig's, counter-
 // clockwise from +x, the way the view looks (src/render/camera-rig.ts), so
 // screen up is the yaw on the pitch. Steps are A.2's, which a configuration
-// check holds stickSteps to. Vehicle-style steering's nose frame (D-7)
-// isn't offered: anchor() asserts config.steering is anchored. New at M4.
+// check holds stickSteps to. New at M4; vehicle-style steering from C-62.
 // Three-free.
 
-import { config } from '../config';
-import { FRAME_BALL, FRAME_PITCH } from '../core/sim/input';
+import type { PlayerSteering } from '../config';
+import { FRAME_BALL, FRAME_NOSE, FRAME_PITCH } from '../core/sim/input';
 import type { ViewMode } from '../render/frame';
 import type { DeviceState } from './source';
 
@@ -72,21 +76,28 @@ export function stickStepOf(angle: number, prev: number | null, steps: number, h
   return off <= 0.5 + hysteresisSteps ? prev : nearest;
 }
 
-/** A.2's step and frame for a held direction (D-29, Q-19, C-24): ball view sends the ball frame with the
- *  screen step; chase view the pitch frame, reading the yaw from neutral, at a move of rereadSteps or
- *  more from the step last read, or after viewChanged; a smaller move turns the kept direction. Null,
- *  with the anchor cleared, when no direction is held. A device's step is its stick's, or its key
- *  direction's exact one. */
+/** A.2's step and frame for a held direction (D-29, Q-19, C-24, C-62): vehicle-style steering sends the
+ *  nose frame with the device's step. Anchored, ball view sends the ball frame with the screen step;
+ *  chase view the pitch frame, reading the yaw from neutral, at a move of rereadSteps or more from the
+ *  step last read, or after viewChanged; a smaller move turns the kept direction. Null, with the anchor
+ *  cleared, when no direction is held. A device's step is its stick's, or its key direction's exact
+ *  one. */
 export function anchor(
   view: ViewMode, d: Pick<DeviceState, 'direction' | 'stickStep'>, yaw: number, a: Anchor, steps: number, rereadSteps: number,
+  steering: PlayerSteering,
 ): { step: number; frame: number } | null {
-  if (config.steering !== 'anchored') throw new Error(`the controls send anchored steering only, not ${config.steering} (D-7, D-29)`);
   if (d.direction === null) {
     a.readStep = null;
     a.reread = false;
     return null;
   }
   const deviceStep = d.stickStep ?? screenStep(d.direction, steps);
+  if (steering === 'vehicle') {
+    // Nothing kept: anchored steering reads the screen when it's chosen again.
+    a.readStep = null;
+    a.reread = false;
+    return { step: deviceStep, frame: FRAME_NOSE };
+  }
   if (view === 'ball') {
     // Nothing kept for chase view: switching to it reads the screen.
     a.readStep = null;

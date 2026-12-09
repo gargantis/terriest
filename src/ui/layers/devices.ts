@@ -24,6 +24,7 @@
 import { HintTracker, INPUT_KINDS } from '../../input/hints';
 import type { Control, InputKind } from '../../input/source';
 import type { TouchControls } from '../../input/touch';
+import type { Settings } from '../../storage/schema';
 import { currentDevices, type LayerDevices } from '../devices';
 import { h, setShown, setText } from '../dom';
 import type { Layer, LayerFactory, PitchHost } from '../layer';
@@ -31,30 +32,49 @@ import { turnPromptLayer } from '../phone';
 import { addStyle } from '../style';
 import css from '../touch.css?inline';
 
-/** Each kind's panel: its title, and each control's key, button or gesture with what it does. */
-const HINTS: Readonly<Record<InputKind, { readonly title: string; readonly lines: Readonly<Record<Control, readonly [string, string]>> }>> = {
-  keyboard: {
-    title: 'Keyboard and mouse controls',
-    lines: {
-      run: ['W A S D', 'run'], zoomies: ['Shift or left button', 'zoomies'], jump: ['Space or right button', 'jump'], pounce: ['E', 'pounce'],
-      bark: ['Q', 'bark'], view: ['C', 'switch view'],
-    },
-  },
-  touch: {
-    title: 'Touch controls',
-    lines: {
-      run: ['The stick', 'run'], zoomies: ['The stick past its rim', 'zoomies'], jump: ['Jump', 'jump'], pounce: ['Pounce', 'pounce'],
-      bark: ['Bark', 'bark'], view: ['View', 'switch view'],
-    },
-  },
-  gamepad: {
+type HintLines = Readonly<Record<Control, readonly [string, string]>>;
+
+/** What run says under vehicle-style steering (C-62). */
+const DRIVE = { keys: 'W goes, S brakes and backs up, A and D turn', stick: 'up goes, down brakes and backs up, sideways turns' } as const;
+
+/** Each kind's panel, by Settings' layout and steering (C-62): its title, and each control's key, button or
+ *  gesture with what it does. */
+export function hintsFor(kind: InputKind, s: Pick<Settings, 'layout' | 'steering' | 'touchSteering'>): { readonly title: string; readonly lines: HintLines } {
+  const car = (kind === 'touch' ? s.touchSteering : s.steering) === 'vehicle';
+  if (kind === 'touch') {
+    return {
+      title: 'Touch controls',
+      lines: {
+        run: ['The stick', car ? DRIVE.stick : 'run'], zoomies: ['The stick past its rim', 'zoomies'], jump: ['Jump', 'jump'],
+        pounce: ['Pounce', 'pounce'], bark: ['Bark', 'bark'], view: ['View', 'switch view'],
+      },
+    };
+  }
+  const rocket = s.layout === 'rocket-league';
+  if (kind === 'keyboard') {
+    return {
+      title: 'Keyboard and mouse controls',
+      lines: {
+        run: ['W A S D', car ? DRIVE.keys : 'run'],
+        zoomies: [rocket ? 'Left button' : 'Shift or left button', 'zoomies'], jump: [rocket ? 'Right button' : 'Space or right button', 'jump'],
+        pounce: ['E', 'pounce'], bark: ['Q', 'bark'], view: [rocket ? 'Space' : 'C', 'switch view'],
+      },
+    };
+  }
+  return {
     title: 'Gamepad controls',
-    lines: {
-      run: ['Left stick', 'run'], zoomies: ['Right trigger', 'zoomies'], jump: ['Bottom button', 'jump'], pounce: ['Left button', 'pounce'],
-      bark: ['Top button', 'bark'], view: ['Right shoulder', 'switch view'],
-    },
-  },
-};
+    lines: rocket
+      ? {
+        run: car ? ['Triggers and left stick', 'the right trigger goes, the left brakes and backs up, the stick turns'] : ['Left stick', 'run'],
+        zoomies: ['Right button', 'zoomies'], jump: ['Bottom button', 'jump'], pounce: ['Left button', 'pounce'],
+        bark: ['Right shoulder', 'bark'], view: ['Top button', 'switch view'],
+      }
+      : {
+        run: ['Left stick', car ? DRIVE.stick : 'run'], zoomies: ['Right trigger', 'zoomies'], jump: ['Bottom button', 'jump'],
+        pounce: ['Left button', 'pounce'], bark: ['Top button', 'bark'], view: ['Right shoulder', 'switch view'],
+      },
+  };
+}
 
 /** C-52: the README's way out, shorter. */
 const STICKY_KEYS =
@@ -165,16 +185,18 @@ function hintsLayer(host: PitchHost, devices: LayerDevices | null, windows: () =
   const render = (): void => {
     shown = pick();
     const lines = shown === null ? [] : tracker.remaining(shown);
-    const key = shown === null ? '' : `${shown}|${lines.join(',')}`;
+    const s = host.settings.get();
+    const key = shown === null ? '' : `${shown}|${lines.join(',')}|${s.layout}|${s.steering}|${s.touchSteering}`;
     if (key === drawn) return;
     drawn = key;
     setShown(el, shown !== null);
     if (shown === null) return;
-    const hints = HINTS[shown];
+    const hints = hintsFor(shown, s);
     setText(title, hints.title);
     list.replaceChildren(...lines.map((c) =>
       h('li', { 'data-control': c }, h('span', { class: 'hints-key' }, hints.lines[c][0]), `: ${hints.lines[c][1]}`)));
-    setShown(note, shown === 'keyboard' && windows());
+    // Sticky Keys stops a terrier only where Shift is zoomies: terriest's layout (C-52, C-62).
+    setShown(note, shown === 'keyboard' && windows() && s.layout === 'terriest');
   };
 
   const stop = devices?.onUsed((kind, c) => {
@@ -192,7 +214,9 @@ function hintsLayer(host: PitchHost, devices: LayerDevices | null, windows: () =
     name: 'hints',
     el,
     run(): void {
-      if (resync()) render();
+      // Settings' layout or steering may have changed meanwhile: render() redraws only on a change.
+      resync();
+      render();
     },
     dispose: () => stop(),
     // What it shows, read back from what it wrote: the panel's lines and the Sticky Keys line.

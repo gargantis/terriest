@@ -2,8 +2,8 @@ import type { Page } from '@playwright/test';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { config } from '../../src/config';
 import type { Inspection } from '../../src/main';
-import { PROFILE_KEY, RULES_KEY, SETTINGS_KEY } from '../../src/storage/schema';
-import { POLL_MS, seedStorage, waitForInspection, waitForScreen } from './page';
+import { DEFAULT_SETTINGS, PROFILE_KEY, RULES_KEY, SETTINGS_KEY } from '../../src/storage/schema';
+import { POLL_MS, seedStorage, SPEC_CONTROLS, waitForInspection, waitForScreen } from './page';
 
 // The specs' waits for the hook (M4's design §9.1; e2e/lib/page.ts): a
 // look every POLL_MS, never on animation frames, until what's waited for
@@ -69,7 +69,7 @@ async function seeded(seed: Parameters<typeof seedStorage>[1], stored: Map<strin
   (script as ((a: unknown) => void) | null)?.(arg);
 }
 
-describe("the specs' seeded storage (M4-Q4, C-59)", () => {
+describe("the specs' seeded storage (M4-Q4, C-59, C-62)", () => {
   const rules = { kickoffCountdownSeconds: config.matchRules.kickoffCountdownSeconds[0] };
 
   it("writes the match rules as A.3's record, beside the profile and the settings", async () => {
@@ -77,6 +77,16 @@ describe("the specs' seeded storage (M4-Q4, C-59)", () => {
     await seeded({ profile: { playerId: 'p' }, settings: { quality: 'low' }, rules }, stored);
     expect([...stored.keys()].sort()).toEqual([PROFILE_KEY, RULES_KEY, SETTINGS_KEY].sort());
     expect(JSON.parse(stored.get(RULES_KEY)!)).toEqual({ v: 1, rules });
+  });
+
+  it("seeds terriest's own controls with the settings, unless the seed has its own", async () => {
+    const stored = new Map<string, string>();
+    await seeded({ settings: { quality: 'low' } }, stored);
+    expect(JSON.parse(stored.get(SETTINGS_KEY)!)).toEqual({ ...DEFAULT_SETTINGS, quality: 'low', steering: 'anchored', touchSteering: 'anchored', layout: 'terriest' });
+    expect(SPEC_CONTROLS).toEqual({ steering: 'anchored', touchSteering: 'anchored', layout: 'terriest' });
+    const own = new Map<string, string>();
+    await seeded({ settings: { quality: 'low', steering: 'vehicle', layout: 'rocket-league' } }, own);
+    expect(JSON.parse(own.get(SETTINGS_KEY)!)).toMatchObject({ steering: 'vehicle', touchSteering: 'anchored', layout: 'rocket-league' });
   });
 
   it('writes no record a seed leaves out, and none over a stored one, as a reload reads what the page stored', async () => {

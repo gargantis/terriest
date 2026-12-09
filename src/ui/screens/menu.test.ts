@@ -198,7 +198,10 @@ describe("the match menu's Settings (§5.8, PLAN §11)", () => {
       w.dispatchEvent(e);
       return ui.map((c) => c.kind);
     };
-    const closes = ['quality-high', 'quality-low', 'sound', 'names', 'ball-view', 'calm-camera', 'mirror-touch', 'hints-again', 'back'];
+    const closes = [
+      'quality-high', 'quality-low', 'sound', 'names', 'ball-view', 'calm-camera', 'mirror-touch',
+      'steering-vehicle', 'steering-anchored', 'touch-steering-anchored', 'touch-steering-vehicle', 'layout-rocket-league', 'layout-terriest', 'hints-again', 'back',
+    ];
     const keeps = ['relays', 'turn-url', 'turn-user', 'turn-credential'];
     const controls = r.el.querySelectorAll('input').concat(r.el.querySelectorAll('textarea'), r.el.querySelectorAll('button'));
     expect(controls.map((c) => c.getAttribute('data-test')).sort()).toEqual([...closes, ...keeps].sort());

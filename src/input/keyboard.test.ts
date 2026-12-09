@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { config } from '../config';
+import { type ControlLayout, config } from '../config';
 import { screenStep } from './anchoring';
 import { isField, Keyboard, type KeyboardScreen, PLAY_CODES } from './keyboard';
 import type { DeviceState, UiCommand } from './source';
@@ -8,7 +8,8 @@ import type { DeviceState, UiCommand } from './source';
 // §4.10): by event.code, repeats ignored, released on blur and while hidden;
 // a press kept until the next read, so a tap shorter than a tick counts;
 // Q-17's commands and whose each key's default is; fields and modifiers
-// driving nothing. On Node's own EventTarget and Event, whose dispatch
+// driving nothing; terriest's layout and Rocket League's, the default
+// (C-62). On Node's own EventTarget and Event, whose dispatch
 // follows the DOM's, with a key event's fields set on the event.
 
 /** A window as the keyboard uses one: its own events and its document's visibility. */
@@ -54,13 +55,17 @@ function key(w: EventTarget, type: 'keydown' | 'keyup', code: string, o: KeyOpti
 const down = (w: EventTarget, code: string, o?: KeyOptions): Event => key(w, 'keydown', code, o);
 const up = (w: EventTarget, code: string, o?: KeyOptions): Event => key(w, 'keyup', code, o);
 
-/** A keyboard on a fake window, its screen set by the test, its commands kept. */
-function keyboard(screen: KeyboardScreen = 'pitch'): { w: FakeWindow; k: Keyboard; ui: UiCommand[]; on: (s: KeyboardScreen) => void } {
+/** A keyboard on a fake window, its screen and layout set by the test, terriest's unless it says, its commands
+ *  kept. */
+function keyboard(screen: KeyboardScreen = 'pitch', layout: ControlLayout = 'terriest'): {
+  w: FakeWindow; k: Keyboard; ui: UiCommand[]; on: (s: KeyboardScreen) => void; use: (l: ControlLayout) => void;
+} {
   const w = new FakeWindow();
   const ui: UiCommand[] = [];
   let now = screen;
-  const k = new Keyboard(w as unknown as Window, (c) => ui.push(c), () => now);
-  return { w, k, ui, on: (s) => (now = s) };
+  let lay = layout;
+  const k = new Keyboard(w as unknown as Window, (c) => ui.push(c), () => now, undefined, () => lay);
+  return { w, k, ui, on: (s) => (now = s), use: (l) => (lay = l) };
 }
 
 /** The read's direction as A.2's screen step, or null. */
@@ -241,6 +246,42 @@ describe('the keyboard (D-29, L77)', () => {
     down(w, 'KeyQ');
     on('pitch');
     expect(pressesOf(k.read())).toEqual([]);
+  });
+});
+
+describe("Rocket League's layout, the default (C-62)", () => {
+  it('switches the view with Space or C, pounces with E and barks with Q, and leaves Shift and jumping to the mouse', () => {
+    const { w, k } = keyboard('pitch', 'rocket-league');
+    down(w, 'Space');
+    expect(pressesOf(k.read())).toEqual(['view']);
+    down(w, 'KeyC');
+    down(w, 'KeyE');
+    down(w, 'KeyQ');
+    expect(pressesOf(k.read())).toEqual(['pounce', 'bark', 'view']);
+    const shift = down(w, 'ShiftLeft');
+    expect(shift.defaultPrevented, "still a play key: the browser's own Shift does nothing on the pitch").toBe(true);
+    down(w, 'KeyW');
+    const s = k.read();
+    expect([s.zoomies, stepOf(s)], 'Shift is no zoomies; W runs').toEqual([false, 0]);
+    up(w, 'Space');
+    down(w, 'KeyD');
+    expect(stepOf(k.read()), 'W and D: forward and right, whichever the layout').toBe(28);
+  });
+
+  it("is the configuration's layout when none is given, and a change of layout applies at the next key", () => {
+    expect(config.controlLayout).toBe('rocket-league');
+    const w = new FakeWindow();
+    const k = new Keyboard(w as unknown as Window, () => {}, () => 'pitch');
+    down(w, 'Space');
+    expect(pressesOf(k.read())).toEqual(['view']);
+    const t = keyboard('pitch', 'rocket-league');
+    down(t.w, 'ShiftRight');
+    expect(t.k.read().zoomies).toBe(false);
+    t.use('terriest');
+    expect(t.k.read().zoomies, "Shift held through the change: terriest's zoomies").toBe(true);
+    up(t.w, 'Space');
+    down(t.w, 'Space');
+    expect(pressesOf(t.k.read())).toEqual(['jump']);
   });
 });
 

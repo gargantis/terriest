@@ -311,10 +311,13 @@ describe('steering frames (D-7)', () => {
   });
 
   it('in the nose frame, turns by round(s × the nose rate) a tick, in the air too, then drives along the new heading', () => {
-    // Steps 4 and 28, forward and to each side, s = ±sin 45°: the turn isn't
-    // a whole number of units, and at step 4 rounding it differs from
-    // flooring or truncating it.
-    for (const st of [4, 28]) {
+    // Each of the step's parts over the larger (C-62): steps 4 and 28,
+    // forward and to each side, are full throttle and a whole turn, as a
+    // car's W with A or D is; step 2 a part turn; step 12, back and to the
+    // left, backs up at the reverse speed as it turns. The nose rate a tick
+    // isn't a whole number of units, and at step 28 rounding it differs from
+    // flooring it, and at step 2 from truncating it too.
+    for (const st of [4, 28, 2, 12]) {
       const sc = alone(-10, 0);
       const T = sc.s.terriers[0]!;
       T.heading = 0;
@@ -323,12 +326,19 @@ describe('steering frames (D-7)', () => {
       expect(T.onFloor, 'in the air').toBe(false);
       const fs = new Float64Array(2);
       dir(st * STEP_UNITS, fs);
-      expect(T.headingChange, `step ${st}`).toBe(Math.round(fs[1]! * P.noseTurnPerTick));
+      const most = Math.max(Math.abs(fs[0]!), Math.abs(fs[1]!));
+      const [f, side] = [fs[0]! / most, fs[1]! / most];
+      expect(T.headingChange, `step ${st}`).toBe(Math.round(side * P.noseTurnPerTick));
       expect(T.heading).toBe(T.headingChange >>> 0);
       const along = new Float64Array(2);
       dir(T.heading, along);
+      const speed = f > 0 ? f * P.runSpeed : f * P.noseReverse;
       const { targetVx, targetVy } = sc.sim.intents;
-      expect([targetVx[0], targetVy[0]], `step ${st}`).toEqual([fs[0]! * P.runSpeed * along[0]!, fs[0]! * P.runSpeed * along[1]!]);
+      expect([targetVx[0], targetVy[0]], `step ${st}`).toEqual([speed * along[0]!, speed * along[1]!]);
+      if (st === 4 || st === 28) {
+        expect([Math.abs(T.headingChange), Math.hypot(targetVx[0]!, targetVy[0]!)], `step ${st}: the whole turn, at the whole run speed`)
+          .toEqual([Math.round(P.noseTurnPerTick), expect.closeTo(P.runSpeed, 12)]);
+      }
     }
   });
 

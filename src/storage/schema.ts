@@ -5,7 +5,7 @@
 // defaults, and what the screens need of the stores. Nothing here touches
 // storage. Three-free.
 
-import type { MatchRules, RenderQuality } from '../config';
+import { config, type ControlLayout, type MatchRules, type PlayerSteering, type RenderQuality } from '../config';
 
 export const PROFILE_KEY = 'terriest.v1.profile';
 /** The last unreadable profile, verbatim (D-24). */
@@ -38,6 +38,11 @@ export interface StoredSettings {
   readonly mirrorTouch: boolean;
   readonly sound: boolean;
   readonly quality: RenderQuality | null;
+  /** How the keyboard and the gamepad steer, and touch (C-62). */
+  readonly steering: PlayerSteering;
+  readonly touchSteering: PlayerSteering;
+  /** Which key or button does what (C-62). */
+  readonly layout: ControlLayout;
 }
 
 /** The settings in force: the nulls resolved by their default rules, prefers-reduced-motion for the
@@ -48,7 +53,8 @@ export interface Settings extends Omit<StoredSettings, 'calmCamera' | 'quality'>
 }
 
 /** PLAN §11's: no extra relays and no TURN server, names over terriers off, start in ball view on, the
- *  calmer camera and the quality following their rules, the mirrored layout off, sound on. */
+ *  calmer camera and the quality following their rules, the mirrored layout off, sound on; and the
+ *  configuration's steering and control layout (C-62). */
 export const DEFAULT_SETTINGS: StoredSettings = Object.freeze({
   v: 1,
   relays: Object.freeze([]),
@@ -59,6 +65,9 @@ export const DEFAULT_SETTINGS: StoredSettings = Object.freeze({
   mirrorTouch: false,
   sound: true,
   quality: null,
+  steering: config.steering,
+  touchSteering: config.touchSteering,
+  layout: config.controlLayout,
 });
 
 /** What the screens need of src/storage/profile.ts's ProfileStore, which implements it. */

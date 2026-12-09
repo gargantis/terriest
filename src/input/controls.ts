@@ -4,13 +4,18 @@
 // tick it sends, on the timeline's timer, never on an animation frame
 // (D-31). Each sample reads every device once (the gamepad polls there):
 // - the direction is the device's whose direction changed most recently and
-//   still holds one, anchored by src/input/anchoring.ts: the ball frame in
-//   ball view, the pitch frame read from the yaw in chase view, read again
-//   when the view or the device changes; a held, unmoved direction gives
-//   the same u16 tick after tick, so the timeline's prediction holds (L342);
-// - zoomies is held on any device; for the hints, a device has used it once
-//   it's held with that device's direction, the run it speeds, so a click
-//   on the pitch, the mouse's left button held alone, uses nothing (C-61);
+//   still holds one, steered by the scheme the player chose for its kind
+//   (src/input/anchoring.ts, C-62): vehicle-style, the nose frame; or
+//   anchored, the ball frame in ball view, the pitch frame read from the yaw
+//   in chase view, read again when the view or the device changes; a held,
+//   unmoved direction gives the same u16 tick after tick, so the timeline's
+//   prediction holds (L342);
+// - zoomies is held on any device; with no direction held, zoomies held on a
+//   device steered vehicle-style runs forward, as a car's boost does
+//   (C-62); for the hints, a device has used it once it's held with that
+//   device's direction, the run it speeds, or alone where it runs forward,
+//   so under anchored steering a click on the pitch, the mouse's left button
+//   held alone, uses nothing (C-61);
 // - jump, pounce and bark are 2-bit press counters, each advanced once if
 //   any device reported a press since the last sample: at most one step a
 //   sampled tick, so a burst in one tick acts once, as the simulation would
@@ -35,7 +40,7 @@
 // frame drawn at or past the tick that input is for (R-6). A Controls is
 // one pitch screen's: the figures are over that screen. New at M4.
 
-import { config, derived } from '../config';
+import { config, derived, type PlayerSteering } from '../config';
 import { encodeInput, jumpCount, pounceCount } from '../core/sim/input';
 import type { MatchState } from '../core/sim/state';
 import type { ViewMode } from '../render/frame';
@@ -47,6 +52,8 @@ export interface ControlsOptions {
   readonly view: () => ViewMode;
   /** MatchView.yaw, the rig's at the drawn head's tick: chase view's read (§3.1). */
   readonly yaw: () => number;
+  /** The scheme a kind of device steers by, as Settings has it (C-62): the configuration's, if absent. */
+  readonly steering?: (kind: InputKind) => PlayerSteering;
   /** The view control was pressed: the screen switches the view, and calls viewChanged. */
   readonly onView?: () => void;
   /** A control was used on a kind of device: the hints (§1.26). Run when it starts, and zoomies when it starts with
@@ -64,6 +71,11 @@ const LATENCIES_KEPT = 4096;
 const WAITING_KEPT = 256;
 
 const NEUTRAL: Pick<DeviceState, 'direction' | 'stickStep'> = { direction: null, stickStep: null };
+/** Straight ahead: what zoomies alone sends under vehicle-style steering (C-62). */
+const AHEAD: Pick<DeviceState, 'direction' | 'stickStep'> = { direction: 0, stickStep: null };
+
+/** The configuration's scheme for a kind (C-62). */
+export const defaultSteering = (kind: InputKind): PlayerSteering => (kind === 'touch' ? config.touchSteering : config.steering);
 
 /** One device and what the controls saw of it at its last read. */
 interface Tracked {
@@ -133,9 +145,12 @@ export class Controls implements ControlsApi {
    *  (D-29). The head and its tick aren't read: the input is the devices' alone. */
   sample(_head: Readonly<MatchState>, _headTick: number, tick: number): number {
     const steps = config.stickSteps;
+    const steering = this.o.steering ?? defaultSteering;
     let chosen: Tracked | null = null;
     let chosenState: DeviceState | null = null;
     let zoomies = false;
+    /** A device steered vehicle-style holds zoomies: alone, it runs forward (C-62). */
+    let zoomAhead = false;
     let jump = false;
     let pounce = false;
     let bark = false;
@@ -150,10 +165,12 @@ export class Controls implements ControlsApi {
         t.step = step;
         t.changed = ++this.changes;
       }
-      const zooming = s.zoomies && step !== null;
+      const ahead = s.zoomies && steering(kind) === 'vehicle';
+      const zooming = s.zoomies && (step !== null || ahead);
       if (zooming && !t.zoomies) this.used(kind, 'zoomies');
       t.zoomies = zooming;
       zoomies ||= s.zoomies;
+      zoomAhead ||= ahead;
       if (s.jump) this.used(kind, 'jump');
       if (s.pounce) this.used(kind, 'pounce');
       if (s.bark) this.used(kind, 'bark');
@@ -179,7 +196,12 @@ export class Controls implements ControlsApi {
     if (device !== null && device !== this.lastDevice) this.anchored.reread = true;
     this.lastView = mode;
     this.lastDevice = device;
-    const held = anchor(mode, chosenState ?? NEUTRAL, this.o.yaw(), this.anchored, steps, (config.chaseRereadDegrees * steps) / DEGREES_PER_TURN);
+    const rereadSteps = (config.chaseRereadDegrees * steps) / DEGREES_PER_TURN;
+    const held = chosen !== null && chosenState !== null
+      ? anchor(mode, chosenState, this.o.yaw(), this.anchored, steps, rereadSteps, steering(chosen.device.kind))
+      : zoomAhead
+        ? anchor(mode, AHEAD, this.o.yaw(), this.anchored, steps, rereadSteps, 'vehicle')
+        : anchor(mode, NEUTRAL, this.o.yaw(), this.anchored, steps, rereadSteps, 'anchored');
     // The first sample after a rebase: the presses read are from before it (§4.6).
     if (this.awaitingFirst) jump = pounce = bark = false;
     if (jump) {

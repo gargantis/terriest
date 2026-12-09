@@ -75,13 +75,17 @@ describe("the match menu's Settings panel through the pitch screen (§5.8, §6)"
     expect(screen.menu).toBe('settings');
     const focused = (): string | null => dom.document.activeElement.getAttribute('data-test');
     const order: string[] = [];
-    for (let k = 0; k < 9; k++) {
+    const want = [
+      'back', 'quality-high', 'quality-low', 'sound', 'names', 'ball-view', 'calm-camera', 'mirror-touch',
+      'steering-vehicle', 'steering-anchored', 'touch-steering-anchored', 'touch-steering-vehicle', 'layout-rocket-league', 'layout-terriest', 'hints-again',
+    ];
+    for (let k = 0; k < want.length; k++) {
       screen.ui(pad('down'));
       order.push(focused()!);
     }
-    expect(order).toEqual(['back', 'quality-high', 'quality-low', 'sound', 'names', 'ball-view', 'calm-camera', 'mirror-touch', 'hints-again']);
+    expect(order).toEqual(want);
     // Sound by the pad: off, as a click would leave it, stored at once.
-    for (let k = 0; k < 5; k++) screen.ui(pad('up'));
+    for (let k = 0; k < want.indexOf('hints-again') - want.indexOf('sound'); k++) screen.ui(pad('up'));
     expect(focused()).toBe('sound');
     screen.ui(pad('press'));
     expect([settings.stored().sound, screen.menu]).toEqual([false, 'settings']);

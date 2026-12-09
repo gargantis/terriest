@@ -34,7 +34,7 @@ import { config, RULE_SETTINGS, type RuleSetting } from '../src/config';
 import { personId } from '../src/core/bot/bot-id';
 import { PAD, installGamepad, press } from './lib/gamepad';
 import { expect, expectWebGL2, test } from './lib/guards';
-import { expectStarted, inspect, installHook, seedStorage, smallViewport, storedRules, waitForInspection, waitForScreen } from './lib/page';
+import { CONTROL_CHOICES, expectStarted, inspect, installHook, seedStorage, smallViewport, storedRules, waitForInspection, waitForScreen } from './lib/page';
 import { SHOWN_MS } from './lib/practice';
 
 test.use({ viewport: smallViewport });
@@ -124,7 +124,7 @@ test('a gamepad alone works Settings from Home and in the match menu, and the ch
   await waitForInspection(page, (i) => i.audio?.enabled === false, { what: "Sound off by the pad's Start", timeoutMs: SHOWN_MS });
   await expect(page.locator('[data-test="sound"]')).not.toBeChecked();
   // On to Back, at the foot of a screen taller than the window: each focus scrolled into view.
-  await dpad(page, PAD.down, ['names', 'ball-view', 'calm-camera', 'mirror-touch', 'hints-again', 'back'], "Settings' nav to Back");
+  await dpad(page, PAD.down, ['names', 'ball-view', 'calm-camera', 'mirror-touch', ...CONTROL_CHOICES, 'hints-again', 'back'], "Settings' nav to Back");
   await press(page, PAD.start, SHOWN_MS);
   await waitForScreen(page, 'home', SHOWN_MS);
 
@@ -201,8 +201,8 @@ test('a gamepad alone works Settings from Home and in the match menu, and the ch
   await press(page, PAD.start, SHOWN_MS);
   await waitForInspection(page, (i) => i.audio?.enabled === true, { what: "Sound on by the pad's Start in the panel", timeoutMs: SHOWN_MS });
   // Down past the panel's fold, and back up to its first radio, under the sticky head.
-  await dpad(page, PAD.down, ['names', 'ball-view', 'calm-camera', 'mirror-touch', 'hints-again'], "the panel's nav past its fold");
-  await dpad(page, PAD.up, ['mirror-touch', 'calm-camera', 'ball-view', 'names', 'sound', 'quality-low', 'quality-high'], "the panel's nav back up");
+  await dpad(page, PAD.down, ['names', 'ball-view', 'calm-camera', 'mirror-touch', ...CONTROL_CHOICES, 'hints-again'], "the panel's nav past its fold");
+  await dpad(page, PAD.up, [...[...CONTROL_CHOICES].reverse(), 'mirror-touch', 'calm-camera', 'ball-view', 'names', 'sound', 'quality-low', 'quality-high'], "the panel's nav back up");
   // The pad's Back closes the menu from the panel, and Practice plays on.
   await press(page, PAD.back, SHOWN_MS);
   await waitForInspection(page, (i) => i.menu === 'closed' && i.match?.paused === false, { what: "the menu closed by the pad's Back", timeoutMs: SHOWN_MS });
