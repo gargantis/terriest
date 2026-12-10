@@ -626,7 +626,7 @@ const A5: Readonly<Record<string, Row>> = {
   'Terrier collider': { keys: ['terrierRadiusMetres', 'terrierMassKg', 'ballMassKg'] },
   'Idle friction': { keys: ['idleFrictionMetresPerSecond2'] },
   'Get-up': { keys: ['getUpSeconds', 'tumbleSeconds'] },
-  'Nose turn rate (vehicle-style)': { keys: ['noseTurnRateTurnsPerSecond', 'noseReverseMetresPerSecond'] },
+  'Nose turn rate (vehicle-style)': { keys: ['noseTurnRateTurnsPerSecond', 'noseGripMetresPerSecond2', 'noseReverseMetresPerSecond'] },
   'Posts and crossbar': { keys: ['pitch.postRadiusMetres'] },
   // M2's row (design §4.4, §10): the settled cap, then "a cap of 0 turns it off".
   'Ball-frame push assist (C-18)': { keys: ['pushAssistCapMetresPerSecond'], numbers: (c) => [c.pushAssistCapMetresPerSecond, 0] },

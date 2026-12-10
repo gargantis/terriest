@@ -82,7 +82,18 @@ function resolveOne(sim: Sim, s: MatchState, T: Terrier, t: number): void {
       const most = Math.max(Math.abs(d[0]!), Math.abs(d[1]!));
       const f = d[0]! / most;
       const side = d[1]! / most;
-      if (turn && T.lunge === 0) T.heading = (T.heading + Math.round(side * P.noseTurnPerTick)) >>> 0;
+      if (turn && T.lunge === 0) {
+        // On the floor the turn falls with the speed, as a car's does: no
+        // faster than the grip holds the terrier's speed round it, speed ×
+        // rate ≤ grip, so quick when slow or still and wider at a run
+        // (C-62). In the air, the whole nose rate. A grip of 0 is none.
+        let rate = P.noseTurnPerTick;
+        if (T.onFloor && P.noseGripPerTick > 0) {
+          const speed = Math.sqrt(T.vx * T.vx + T.vy * T.vy);
+          if (speed * rate > P.noseGripPerTick) rate = P.noseGripPerTick / speed;
+        }
+        T.heading = (T.heading + Math.round(side * rate)) >>> 0;
+      }
       dir(T.heading, d);
       tx = d[0]!;
       ty = d[1]!;

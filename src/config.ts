@@ -106,6 +106,7 @@ export const config = deepFreeze({
   zoomiesSpeedMetresPerSecond: 9,
   turnRateTurnsPerSecond: 2,
   noseTurnRateTurnsPerSecond: 1, // vehicle-style steering's (D-7)
+  noseGripMetresPerSecond2: 13, // on the floor its turn holds the speed round it, so the rate falls to grip / speed (C-62); under the acceleration, so the drive holds the run speed round a turn; 0 turns that off
   noseReverseMetresPerSecond: 3,
   steering: 'vehicle' as PlayerSteering, // what the keyboard and the gamepad send, until a player chooses (D-7, D-29, C-62)
   touchSteering: 'anchored' as PlayerSteering, // what touch sends, until a player chooses (C-62)

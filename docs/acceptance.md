@@ -32,7 +32,7 @@ The owner makes these on their desktop, and at M5 on the phone too. The checks o
 | M4 | The plexiglass walls and a player's camera outside them (C-57): the look and the camera at the comparison's defaults (below). | **Settled provisionally** on 2026-11-22 at the defaults of the comparison the owner saw, and **owner-pending** (§17): the owner confirms or changes them before M5's deploy. |
 | M4 | The match rules (C-59): which settings are rules, and each one's choices, by playing Practice under them (below). | **Settled provisionally by measurement** on 2026-11-25, the lists Claude's from the owner's request, and **owner-pending** (§17): the owner confirms or changes them before M5's deploy. |
 | M4 | The mouse's buttons (C-61): the left button held for zoomies and the right button to jump, by playing Practice with them (below). | **Settled provisionally** on 2026-12-03, Claude's reading of the owner's request, and **owner-pending** (§17): the owner confirms or changes them before M5's deploy. |
-| M4 | The controls as Rocket League's by default (C-62): car steering on the keyboard and the gamepad, its keys and buttons, the turn rate, and Settings' choices, by playing Practice with them (below). | **Settled provisionally** on 2026-12-08, Claude's reading of the owner's request, and **owner-pending** (§17): the owner confirms or changes them before M5's deploy. |
+| M4 | The controls as Rocket League's by default (C-62): car steering on the keyboard and the gamepad, its keys and buttons, the turning, and Settings' choices, by playing Practice with them (below). | **Settled provisionally** on 2026-12-08, Claude's reading of the owner's request, and **owner-pending** (§17): the owner confirms or changes them before M5's deploy. |
 | M5 | The deployed site, in desktop browsers and on the phone (Q-4). | not yet due |
 
 ### M0's run 6, settled provisionally (owner-pending)
@@ -177,9 +177,9 @@ The owner's request of 2026-12-08 (PLAN C-62): "I want the controls to match roc
 - touch is as it was: its stick runs where you push it;
 - Settings offers each choice, applied at once: steering with keys or a gamepad, steering on a touch screen, and the keys and buttons, Rocket League's or terriest's own, where Space jumps, Shift is zoomies and C switches the view, and on a gamepad the right trigger is zoomies.
 
-**Worth your eye: the turn rate.** Car steering turns at 1 turn a second, a provisional value from the plan's start, now met at full throttle on a diagonal: the terrier turns faster than it can build speed, so W with A or D skids round a tight circle at about half its run speed. A car's turning circle widens with its speed.
+**The turning,** the owner's pick of 2026-12-09 ("Option 2"): the turn slows as the speed rises, as a car's does, so the terrier turns quickly when slow or still, 1 turn a second, and in wider arcs at a run, about a third of a turn a second at its run speed, which a held turn keeps: a circle about 5.5 m across. How much it slows is a grip, 13 m/s², which the tuning page has a slider for. Before it, W with A or D turned at the whole rate at any speed, faster than the terrier builds speed, and skidded round a tight circle at about half its run speed.
 
-**To confirm or change them:** play Practice on `npm run play`'s build, at http://localhost:4340/, with the keys and the mouse, and a gamepad if you have one, and try Settings' choices. Tell Claude what should change: the turn rate, a key or a button, or whether the mouse should also turn the camera. `e2e/controls.spec.ts` holds the defaults and the choices in the gate, in each engine.
+**To confirm or change them:** play Practice on `npm run play`'s build, at http://localhost:4340/, with the keys and the mouse, and a gamepad if you have one, and try Settings' choices. Tell Claude what should change: the turning, a key or a button, or whether the mouse should also turn the camera. `e2e/controls.spec.ts` holds the defaults and the choices in the gate, in each engine.
 
 ## Checks outside the gate (PLAN §16)
 

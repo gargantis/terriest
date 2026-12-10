@@ -4,7 +4,8 @@
 // every read the hook's, polled every 50 ms, never on animation frames (C-6):
 // - the keys and the mouse: the right button jumps; Space switches the view
 //   and jumps nothing; Shift sends nothing; W sends the nose frame straight
-//   ahead and runs without turning; W with D turns clockwise; S brakes and
+//   ahead and runs without turning; W with D turns clockwise, as the grip
+//   allows at a run; S brakes and
 //   backs up; the left button alone zooms straight ahead; the hints name
 //   Rocket League's keys and car steering;
 // - the gamepad, the specs' stub: the right trigger forward and with the
@@ -106,9 +107,14 @@ test('the keys and the mouse drive like a car, in Rocket League’s layout, by d
       try {
         const turning = await run.until((i) => stepOf(input(i)) === 28 && frameOf(input(i)) === FRAME_NOSE, { what: 'W and D: nose step 28', timeoutMs: SHOWN_MS });
         const later = await run.until((i) => i.match!.localTick >= turning.match!.localTick + HELD_TICKS, { what: `${HELD_TICKS} ticks of W and D`, timeoutMs: SHOWN_MS });
-        // The whole nose rate would turn it ticks × rate / tick rate; a tumble or a lunge would hold it, so half is the bar.
-        const whole = ((later.match!.localTick - turning.match!.localTick) * config.noseTurnRateTurnsPerSecond) / config.ticksPerSecond;
-        expect(clockwise(mine(turning).heading, mine(later).heading), 'turned clockwise, at about the nose rate').toBeGreaterThan(whole / 2);
+        // At a run the grip holds the turn to grip / speed, never faster than the whole nose rate, and never
+        // slower than at zoomies speed (C-62); half that is the bar, as a tumble or a lunge would hold it.
+        const ticks = later.match!.localTick - turning.match!.localTick;
+        const whole = (ticks * config.noseTurnRateTurnsPerSecond) / config.ticksPerSecond;
+        const slowest = (ticks * config.noseGripMetresPerSecond2) / (config.zoomiesSpeedMetresPerSecond * 2 * Math.PI * config.ticksPerSecond);
+        const turned = clockwise(mine(turning).heading, mine(later).heading);
+        expect(turned, 'turned clockwise').toBeGreaterThan(slowest / 2);
+        expect(turned, 'no faster than the whole nose rate').toBeLessThanOrEqual(whole);
       } finally {
         await page.keyboard.up('KeyD');
       }

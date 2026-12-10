@@ -302,8 +302,12 @@ describe('steering frames (D-7)', () => {
     run(sc, 30, (k) => (k === 0 ? encodeInput({ step: 0, frame: FRAME_NOSE }) : 0));
     expect(sc.s.terriers[0]!.vx).toBeCloseTo(6, 9);
     expect(sc.s.terriers[0]!.heading).toBe(0);
+    // Let go: idle friction stops it, so C-62's grip, which binds only at
+    // speed, holds no turn back.
+    run(sc, 60, () => 0);
+    expect(speed(sc.s.terriers[0]!)).toBe(0);
     run(sc, 60, (k) => (k === 0 ? encodeInput({ step: 8, frame: FRAME_NOSE }) : 0));
-    // Pure side: no throttle, a full nose turn rate of 1 turn/s for 1 s.
+    // Pure side from rest: no throttle, a full nose turn rate of 1 turn/s for 1 s.
     const h = sc.s.terriers[0]!.heading;
     expect(h <= 60 || 2 ** 32 - h <= 60).toBe(true);
     run(sc, 60, (k) => (k === 0 ? encodeInput({ step: 16, frame: FRAME_NOSE }) : 0));
@@ -340,6 +344,53 @@ describe('steering frames (D-7)', () => {
           .toEqual([Math.round(P.noseTurnPerTick), expect.closeTo(P.runSpeed, 12)]);
       }
     }
+  });
+
+  it('in the nose frame on the floor, turns no faster than the grip holds its speed round it: the whole rate when slow (C-62)', () => {
+    // Step 4, forward and left, from each speed along the heading: at rest
+    // and slow the whole nose rate, faster the grip over the speed, so
+    // speed × rate ≤ grip. A grip of 0 is none.
+    const fs = new Float64Array(2);
+    dir(4 * STEP_UNITS, fs);
+    const side = fs[1]! / Math.max(Math.abs(fs[0]!), Math.abs(fs[1]!));
+    const turned = (grip: number | undefined, v: number): number => {
+      const sc = scenario(1, grip === undefined ? {} : { noseGripMetresPerSecond2: grip }, (s, P) => { park(P, s, 1); place(P, s, 0, -10, 0); });
+      const T = sc.s.terriers[0]!;
+      T.heading = 0;
+      T.vx = v;
+      run(sc, 1, (k) => (k === 0 ? encodeInput({ step: 4, frame: FRAME_NOSE }) : 0));
+      expect(T.onFloor, 'on the floor').toBe(true);
+      return T.headingChange;
+    };
+    const whole = Math.round(side * P.noseTurnPerTick);
+    const slowest = P.noseGripPerTick / P.noseTurnPerTick; // the speed the grip starts to bind at
+    for (const v of [0, 1, slowest * 0.99, slowest * 1.01, P.runSpeed, P.zoomiesSpeed]) {
+      const rate = v * P.noseTurnPerTick > P.noseGripPerTick ? P.noseGripPerTick / v : P.noseTurnPerTick;
+      expect(turned(undefined, v), `at ${v} m/s`).toBe(Math.round(side * rate));
+    }
+    expect(turned(undefined, 1), 'slow: the whole nose rate').toBe(whole);
+    expect(turned(0, P.zoomiesSpeed), 'a grip of 0: the whole nose rate at any speed').toBe(whole);
+    // In turns a second: the whole 1 up to 2.07 m/s, about 0.34 at the run speed and 0.23 at zoomies speed.
+    const turns = (perTick: number): number => (perTick * 60) / TURN;
+    expect([slowest, turns(P.noseGripPerTick / P.runSpeed), turns(P.noseGripPerTick / P.zoomiesSpeed)].map((x) => Math.round(x * 100) / 100))
+      .toEqual([2.07, 0.34, 0.23]);
+  });
+
+  it('in the nose frame, keeps the run speed round a held full-throttle turn, the grip being under the acceleration (C-62)', () => {
+    // W with D held from rest for 5 s: the drive holds the run speed round
+    // the turn, at the grip's rate for it, a circle 5.5 m across. At a grip
+    // of the acceleration's own 15 m/s² it would settle at 4.9 m/s.
+    expect(P.config.noseGripMetresPerSecond2).toBeLessThan(P.config.accelerationMetresPerSecond2);
+    const sc = alone(-5, 0);
+    const T = sc.s.terriers[0]!;
+    T.heading = 0;
+    let lastSecond = 0;
+    for (let t = 1; t <= 300; t++) {
+      run(sc, 1, (k) => (k === 0 ? encodeInput({ step: 28, frame: FRAME_NOSE }) : 0));
+      if (t > 240) lastSecond -= T.headingChange;
+    }
+    expect(speed(T)).toBeCloseTo(P.runSpeed, 3);
+    expect(lastSecond, 'the last second: 60 ticks at the grip over the run speed').toBe(60 * Math.round(P.noseGripPerTick / P.runSpeed));
   });
 
   it('locks the heading during a lunge, in every frame', () => {

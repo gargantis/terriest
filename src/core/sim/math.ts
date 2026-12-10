@@ -99,7 +99,7 @@ const A14 = 0.00017026861508687337; // not a setting
 
 // 2^31/π: binary-angle units a radian. One exact division of two exact
 // doubles, so every engine holds the same constant.
-const UNITS_PER_RAD = HALF_TURN / Math.PI;
+export const UNITS_PER_RAD = HALF_TURN / Math.PI;
 
 /** atan(t) for t in [0, 1], in radians. */
 function atanPoly(t: number): number {

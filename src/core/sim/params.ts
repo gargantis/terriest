@@ -11,7 +11,7 @@
 // friction or rolling slowdown of 0, which gives the same bits (design §4.1).
 
 import { config, type Config, type Derived, derive, matchConfig, type MatchRules, NO_RULES, RULE_SETTINGS, rulesProblem, sameRules, type SpotTable } from '../../config';
-import { dir, fractionOfTurn, TURN } from './math';
+import { dir, fractionOfTurn, TURN, UNITS_PER_RAD } from './math';
 import { buildPitch, type Pitch } from './pitch';
 
 export interface SimParams {
@@ -41,6 +41,7 @@ export interface SimParams {
   readonly jumpSpeed: number; // derived
   readonly turnPerTick: number; // fractionOfTurn(turn rate, ticks a second), an integer
   readonly noseTurnPerTick: number; // TURN · nose rate / ticks a second, not rounded (D-7)
+  readonly noseGripPerTick: number; // the grip's turn a tick at 1 m/s, in units: over the speed, the floor's cap; 0, none (C-62)
   readonly overheadEnter2: number; // squared horizontal centre distances (D-7)
   readonly overheadLeave2: number;
   readonly restitutionThreshold: number;
@@ -147,6 +148,7 @@ function build(c: Config, rules: MatchRules, base: SimParams | null): SimParams 
     jumpSpeed: d.jumpSpeedMetresPerSecond,
     turnPerTick: fractionOfTurn(c.turnRateTurnsPerSecond, c.ticksPerSecond),
     noseTurnPerTick: (TURN * c.noseTurnRateTurnsPerSecond) / c.ticksPerSecond,
+    noseGripPerTick: (c.noseGripMetresPerSecond2 * UNITS_PER_RAD) / c.ticksPerSecond,
     overheadEnter2: c.ballOverheadEnterMetres * c.ballOverheadEnterMetres,
     overheadLeave2: c.ballOverheadLeaveMetres * c.ballOverheadLeaveMetres,
     restitutionThreshold: c.restitutionThresholdMetresPerSecond,

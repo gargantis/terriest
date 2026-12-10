@@ -37,6 +37,7 @@ const M0: Config = {
   ballRestitution: 0.7, goalNetRestitution: 0.3, terrierBallRestitution: 0.5, terrierRestitution: 0.3, terrierFloorRestitution: 0,
   gravityMetresPerSecond2: 9.8, accelerationMetresPerSecond2: 15, idleFrictionMetresPerSecond2: 8, rollingSlowdownMetresPerSecond2: 0.5,
   runSpeedMetresPerSecond: 6, zoomiesSpeedMetresPerSecond: 9, turnRateTurnsPerSecond: 2, noseTurnRateTurnsPerSecond: 1, noseReverseMetresPerSecond: 3,
+  noseGripMetresPerSecond2: 0, // none: the spike's nose turned at its whole rate at any speed (C-62)
   zoomiesFullSeconds: 3, zoomiesRefillSeconds: 6, zoomiesMeterUnitsPerTick: 2, jumpHeightMetres: 1, pounceSpeedMetresPerSecond: 10,
   lungeSeconds: 0.3, pounceWaitSeconds: 1.5, bowlingSpeedMetresPerSecond: 4, tumbleSeconds: 1.5, getUpSeconds: 0.5, tumbleGuardSeconds: 1.5,
   rearmGapMetres: 0.6, ballOverheadEnterMetres: 0.3, ballOverheadLeaveMetres: 0.4, pushAssistCapMetresPerSecond: 0,

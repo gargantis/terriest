@@ -69,6 +69,7 @@ export const SLIDERS: readonly Slider[] = [
   range('zoomiesSpeedMetresPerSecond', 'Zoomies speed, m/s', 'movement', 3, 20, 0.1),
   range('turnRateTurnsPerSecond', 'Turn rate, turns/s', 'movement', 0.5, 4, 0.05),
   range('noseTurnRateTurnsPerSecond', 'Nose turn rate, turns/s (D-7)', 'movement', 0.25, 3, 0.05),
+  range('noseGripMetresPerSecond2', 'Nose grip on the floor, m/s² (C-62; 0 none)', 'movement', 0, 40, 0.5),
   range('noseReverseMetresPerSecond', 'Nose reverse, m/s', 'movement', 0, 6, 0.1),
   range('zoomiesFullSeconds', 'Zoomies from a full meter, s', 'movement', 0.5, 10, 0.5),
   range('zoomiesRefillSeconds', 'Zoomies refill from empty, s', 'movement', 0.5, 20, 0.5),
@@ -651,7 +652,7 @@ export const ROWS: readonly Row[] = [
   cfg('A.5', 'Terrier collider', 'terrierRadiusMetres', 'terrierMassKg', 'ballMassKg'),
   cfg('A.5', 'Idle friction', 'idleFrictionMetresPerSecond2'),
   cfg('A.5', 'Get-up', 'getUpSeconds', 'tumbleSeconds'),
-  cfg('A.5', 'Nose turn rate (vehicle-style)', 'noseTurnRateTurnsPerSecond', 'noseReverseMetresPerSecond'),
+  cfg('A.5', 'Nose turn rate (vehicle-style)', 'noseTurnRateTurnsPerSecond', 'noseGripMetresPerSecond2', 'noseReverseMetresPerSecond'),
   cfg('A.5', 'Posts and crossbar', 'pitch.postRadiusMetres'),
   // The settled cap, then "a cap of 0 turns it off".
   { where: 'A.5', name: 'Ball-frame push assist (C-18)', keys: ['pushAssistCapMetresPerSecond'], numbers: (c) => [c.pushAssistCapMetresPerSecond, 0] },
