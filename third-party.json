@@ -70,5 +70,13 @@
     "purpose": "Cloudflare Web Analytics' beacon, which Cloudflare's edge adds to each page terriest.com serves; it reports the visit to terriest.com's own /cdn-cgi/rum (C-58)",
     "operator": "Cloudflare, terriest.com's host",
     "sees": "IP, Origin, User-Agent and timing as the script loads; its report, sent to terriest.com, holds the page's and the referring page's addresses without fragment or query, load and responsiveness timings, and the browser's and system's versions, with no cookie or stored ID"
+  },
+  {
+    "host": "discord.com",
+    "url": "https://discord.com/channels/880866680757190766/1587226715325730908",
+    "kind": "link",
+    "purpose": "the terriest channel on the gargantis Discord server, which Home links to; the page never requests it, and a player's press opens it in a new tab (C-63)",
+    "operator": "Discord",
+    "sees": "nothing until a player presses the link; then what any site sees of a visit, IP, User-Agent and timing, and the player's Discord account if they're signed in, but not the page they came from"
   }
 ]

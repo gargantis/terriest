@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import thirdParty from '../../../third-party.json';
 import { config } from '../../config';
 import { personId } from '../../core/bot/bot-id';
 import type { MatchSettings } from '../../core/sim/index';
@@ -16,8 +17,9 @@ import { NOT_SAVED, settingsScreen } from './settings';
 
 // The screens' parts (M4's design §1.42, §1.43, §5.3, §5.4, §5.8, §6, §9.2;
 // PLAN §10, §11, C-17, C-59): the shared helpers; Home's name, fitted and
-// stored on change, its coat stored on change, and its notice when the
-// browser won't keep them; Practice's choices from the configuration, made
+// stored on change, its coat stored on change, its notice when the
+// browser won't keep them, and its link to the terriest channel on Discord
+// (C-63); Practice's choices from the configuration, made
 // by the pad's d-pad too, its left and right stepping a focused one (L82),
 // and with the app's match rules their row, its Rules… opening the Rules
 // screen with the choices made, which its Back brings back, Rules… the
@@ -122,14 +124,14 @@ describe("the screens' shared parts", () => {
 });
 
 describe('Home (§5.3)', () => {
-  function home(persistent = true): { el: ReturnType<typeof fake>; profile: MemoryProfile; went: string[] } {
+  function home(persistent = true): { screen: ReturnType<typeof homeScreen>; el: ReturnType<typeof fake>; profile: MemoryProfile; went: string[] } {
     const profile = new MemoryProfile(ME);
     profile.value = { ...profile.value, name: 'Ada', coat: 5 };
     const went: string[] = [];
     const screen = homeScreen({ profile, look: LOOK, persistent: () => persistent, practice: () => went.push('practice'), settings: () => went.push('settings') });
     expect(screen.name).toBe('home');
     dom.document.body.append(fake(screen.el));
-    return { el: fake(screen.el), profile, went };
+    return { screen, el: fake(screen.el), profile, went };
   }
 
   it('fits the typed name to C-17 and stores it on change, and Practice stores it first', () => {
@@ -189,6 +191,18 @@ describe('Home (§5.3)', () => {
       }
       expect(notice.hidden, what).toBe(false);
     }
+  });
+
+  it("links to the terriest channel on Discord in a new tab, at the address third-party.json lists, and the gamepad's nav passes it by (C-63)", () => {
+    const { screen, el } = home();
+    const link = only(el, 'a');
+    expect(['href', 'target', 'rel'].map((k) => link.getAttribute(k)))
+      .toEqual([thirdParty.find((e) => e.kind === 'link')!.url, '_blank', 'noopener']);
+    const order = [0, 1, 2].map(() => {
+      screen.ui!({ kind: 'down', pressedAt: 0, source: 'gamepad', repeat: false });
+      return dom.document.activeElement.getAttribute('data-test');
+    });
+    expect(order).toEqual(['practice', 'settings', 'practice']);
   });
 });
 

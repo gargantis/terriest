@@ -12,7 +12,9 @@
 // buttons (Q-17, L82). roslambo's home screen, without its balance,
 // ledger and unsettled rounds. Phase 1's (shell) had the name, the coat,
 // Practice and Settings; phase 2's net-screens adds Propose a match and
-// Join, each shown when its host offers it. New at M4.
+// Join, each shown when its host offers it. From C-63 its foot links to
+// the terriest channel on Discord, in a new tab: the page's one link off
+// the site, which it never requests itself. New at M4.
 
 import { normalizeMatchId } from '../../core/match-id';
 import { fitName, shownName } from '../../core/names';
@@ -43,6 +45,9 @@ export const NOT_KEPT = 'This browser isn’t keeping your name, coat, settings 
 
 /** What Home says of a code that isn't one (roslambo's): nothing is contacted. */
 export const NOT_A_CODE = 'That code isn’t valid. Check it and try again: it has 21 characters.';
+
+/** The terriest channel on the gargantis Discord server (C-63), as third-party.json lists it. */
+export const DISCORD_CHANNEL = 'https://discord.com/channels/880866680757190766/1587226715325730908';
 
 /** The coat to check: the profile's, or coat 0 for one outside the list, as it's drawn (D-12). */
 export function checkedCoat(look: Look, coat: number): number {
@@ -113,6 +118,9 @@ export function homeScreen(host: HomeHost): Screen {
 
   const practice = h('button', { type: 'button', class: 'secondary', 'data-test': 'practice', onclick: () => { saveName(); host.practice(); } }, 'Practice');
   const settings = h('button', { type: 'button', class: 'secondary', 'data-test': 'settings', onclick: () => { saveName(); host.settings(); } }, 'Settings');
+  // Not in the nav: a pad's press isn't the user activation a browser wants before it opens a tab.
+  const discord = h('a', { href: DISCORD_CHANNEL, target: '_blank', rel: 'noopener', 'data-test': 'discord' },
+    'terriest on Discord', h('span', { class: 'visually-hidden' }, ' (opens in a new tab)'));
   const nav = new ButtonNav(() => [proposeButton, joinForm === null ? null : joinButton, practice, settings].filter((b): b is HTMLButtonElement => b !== null));
 
   const el = h('section', { class: 'screen home' },
@@ -128,6 +136,9 @@ export function homeScreen(host: HomeHost): Screen {
       h('span', { class: 'muted small' }, 'A match against bots in this browser, contacting no one.')),
     notice,
     h('div', { class: 'row' }, settings),
+    h('div', { class: 'row' },
+      discord,
+      h('span', { class: 'muted small' }, 'Talk about the game in its channel on the gargantis server.')),
   );
   kept();
   return { el, name: 'home', ui: padOnly(nav) };

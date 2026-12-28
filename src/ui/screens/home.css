@@ -5,3 +5,8 @@
 .join-form { display: grid; gap: 6px; }
 .join-row { display: flex; align-items: end; gap: 8px; }
 .join-row .field { flex: 1; min-width: 0; }
+/* The link to the terriest channel on Discord (C-63): underlined, so it's told by more than its colour
+   (§5.14), and as tall to tap as a button, its margin taking the padding back to keep the rows' spacing. */
+.home a { color: var(--primary); text-underline-offset: 3px; padding: 10px 0; margin: -10px 0; }
+.home a:hover { color: var(--primary-hover); }
+.home a:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }

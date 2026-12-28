@@ -159,7 +159,7 @@ Status: settled by the owner on 2026-11-14, and amended by PLAN.md, which the ow
 
 ## Screens
 
-- **Home**: the player's display name and coat (editable), with **Propose a match**, **Join** (enter a code), **Practice** and **Settings**. Opening a `#join=` link skips Home (as roslambo)
+- **Home**: the player's display name and coat (editable), with **Propose a match**, **Join** (enter a code), **Practice** and **Settings**, and a link to the terriest channel on the gargantis Discord server (C-63). Opening a `#join=` link skips Home (as roslambo)
 - **Propose**: set the pack size and match length, and the match rules on a **Rules** screen, with **Reset to defaults** (C-59). Shows the link and code to share, and asks the proposer to keep the page open until someone joins. The proposer can play or watch at once, or leave (as roslambo)
 - **Practice**: set the pack size, match length and match rules, as Propose does, then go to Pre-match (C-59)
 - **Join**: choose a pack to **Play**, or **Watch**

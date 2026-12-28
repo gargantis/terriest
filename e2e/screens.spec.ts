@@ -8,6 +8,11 @@
 //   its own (phase 2d's review); Settings' checks, a bad relay and a bad
 //   TURN server each saying why beside its field and storing nothing; axe
 //   on Home and Settings;
+// - Home's link to the terriest channel on Discord (C-63): nothing asked of
+//   Discord until it's pressed, then the channel's address in a new tab,
+//   which has no opener and isn't told the page it came from, the game's
+//   page still on Home. The test answers the address itself, so the gate
+//   never contacts Discord;
 // - start in ball view off, sound off and the calmer camera on, from Home's
 //   Settings, then a short Practice: chase view from its start
 //   (render.camera.view), the calmer rig (render.camera.calm, and its turn
@@ -107,6 +112,10 @@ const CONNECTION_TEST_MS = 110_000;
 /** The canary's expected hash, as goldens.json holds it, and what the interception writes in its place. */
 const CANARY = (JSON.parse(readFileSync(new URL('../src/core/sim/goldens.json', import.meta.url), 'utf8')) as { canary: string }).canary;
 const NOT_THE_CANARY = '0'.repeat(CANARY.length);
+
+/** The terriest channel's address on Discord, as third-party.json lists it (C-63). */
+const DISCORD = (JSON.parse(readFileSync(new URL('../third-party.json', import.meta.url), 'utf8')) as { kind: string; url: string }[])
+  .find((e) => e.kind === 'link')!.url;
 
 /** One look at each wait: how long it took, for the test's line (screens-measure). */
 class Waits {
@@ -304,6 +313,31 @@ test("Home keeps the name and coat typed after a reload, and Settings says why a
     expect(await storedSettings(page), 'nothing stored for an incomplete TURN server').toEqual(before);
     await page.locator('[data-test="back"]').click();
     await w.until('Home from Settings', (i) => i.screen === 'home', SHOWN_MS);
+  });
+});
+
+test("Home's link opens the terriest channel on Discord in a new tab, and asks Discord for nothing until it's pressed (C-63)", async ({ page, context }, testInfo) => {
+  test.setTimeout(SHORT_TEST_MS);
+  await measured(page, testInfo, async (w) => {
+    // Discord's part, played here for every page of the context: the gate contacts no public host (§16).
+    const asked: { url: string; referer: string | null }[] = [];
+    await context.route((url) => url.origin === new URL(DISCORD).origin, async (route) => {
+      asked.push({ url: route.request().url(), referer: await route.request().headerValue('referer') });
+      await route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<!doctype html><title>Discord</title><link rel="icon" href="data:,"><p>The channel.</p>' });
+    });
+    await load(page);
+    await w.until('Home, prepared', (i) => i.screen === 'home' && i.startMs.prepared !== null, PREPARED_MS);
+    const link = page.getByRole('link');
+    await expect(link, "the page's one link").toHaveAccessibleName('terriest on Discord (opens in a new tab)');
+    expect(asked, 'asked of Discord before the press').toEqual([]);
+    const opened = context.waitForEvent('page', { timeout: SHOWN_MS });
+    await link.click();
+    const tab = await opened;
+    await expect(tab, 'the new tab').toHaveTitle('Discord', { timeout: SHOWN_MS });
+    expect(asked, "asked of Discord by the press: the channel, with no word of the game's page").toEqual([{ url: DISCORD, referer: null }]);
+    expect(await tab.evaluate(() => window.opener === null), 'the new tab has no opener').toBe(true);
+    await tab.close();
+    expect((await inspect(page)).screen, "the game's page").toBe('home');
   });
 });
 
