@@ -118,7 +118,7 @@ export function homeScreen(host: HomeHost): Screen {
 
   const practice = h('button', { type: 'button', class: 'secondary', 'data-test': 'practice', onclick: () => { saveName(); host.practice(); } }, 'Practice');
   const settings = h('button', { type: 'button', class: 'secondary', 'data-test': 'settings', onclick: () => { saveName(); host.settings(); } }, 'Settings');
-  // Not in the nav: a pad's press isn't the user activation a browser wants before it opens a tab.
+  // Not in the nav: not every browser counts a pad's press as the user activation it wants before it opens a tab (D-32).
   const discord = h('a', { href: DISCORD_CHANNEL, target: '_blank', rel: 'noopener', 'data-test': 'discord' },
     'terriest on Discord', h('span', { class: 'visually-hidden' }, ' (opens in a new tab)'));
   const nav = new ButtonNav(() => [proposeButton, joinForm === null ? null : joinButton, practice, settings].filter((b): b is HTMLButtonElement => b !== null));

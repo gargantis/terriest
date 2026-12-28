@@ -11,8 +11,9 @@
 // - Home's link to the terriest channel on Discord (C-63): nothing asked of
 //   Discord until it's pressed, then the channel's address in a new tab,
 //   which has no opener and isn't told the page it came from, the game's
-//   page still on Home. The test answers the address itself, so the gate
-//   never contacts Discord;
+//   page still on Home. The test answers the address itself, and closes off
+//   the connection WebKit makes to a pressed link's target beneath that, so
+//   the gate never contacts Discord;
 // - start in ball view off, sound off and the calmer camera on, from Home's
 //   Settings, then a short Practice: chase view from its start
 //   (render.camera.view), the calmer rig (render.camera.calm, and its turn
@@ -51,9 +52,10 @@
 //   relay, peer connection or room contacted (phase 2d's review).
 // Play again's fragment and history are the screens' match's to check
 // (e2e/match.screens.net.spec.ts), which alone reaches a networked Results.
-// Every page is watched by the guard, a second page by watchPage, and no
-// spec here contacts a public host: a room's relay is the loopback's, or
-// nothing (§5.12, M4-Q3). Each test logs one line, `screens-measure {…}`,
+// Every page of the game is watched by the guard, a second one by watchPage,
+// and the tab Home's link opens, which holds only the test's own answer, by
+// neither; and no spec here contacts a public host: a room's relay is the
+// loopback's, or nothing (§5.12, M4-Q3). Each test logs one line, `screens-measure {…}`,
 // with how long each wait took, from which its timeouts are set, each with
 // its margin, by e2e/lib/practice.ts' rule: a wait the machine's load
 // lengthens is its worst run × 3 + 2 s, one the page's clock sets 1.5 × its
@@ -100,6 +102,9 @@ const CONNECT_EARLIEST_MS = config.connectionFailureSeconds * 1000;
  *  run's lateness under load, at most 391 ms in the gate's match, and a look's 50 ms; the runs saw 19.9 to
  *  20.0 s (phase 2d's review, screens-msg-F4). */
 const CONNECT_LATEST_MS = config.connectionFailureSeconds * 1000 + 1000;
+/** A tab opened by a press, from the press to the title in it: the runs took 0.30 to 1.51 s in the three engines, and
+ *  at most 2.80 s with six browsers at once; 3 × 2.80 + 2 = 10.4 s. */
+const TAB_MS = 10_500;
 /** Each test's own, as pad-menus' and the touch tests' are: its slowest run, with a hang in its longest wait,
  *  the start's 30 s, × 2. Over six runs in each engine, at loads of 3 to 25, the short tests took 1.1 to
  *  14.9 s, the slowest Firefox's Home and Settings at load 21, its axe runs the longer, (14.9 + 30) × 2 =
@@ -316,28 +321,36 @@ test("Home keeps the name and coat typed after a reload, and Settings says why a
   });
 });
 
-test("Home's link opens the terriest channel on Discord in a new tab, and asks Discord for nothing until it's pressed (C-63)", async ({ page, context }, testInfo) => {
-  test.setTimeout(SHORT_TEST_MS);
-  await measured(page, testInfo, async (w) => {
-    // Discord's part, played here for every page of the context: the gate contacts no public host (§16).
-    const asked: { url: string; referer: string | null }[] = [];
-    await context.route((url) => url.origin === new URL(DISCORD).origin, async (route) => {
-      asked.push({ url: route.request().url(), referer: await route.request().headerValue('referer') });
-      await route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<!doctype html><title>Discord</title><link rel="icon" href="data:,"><p>The channel.</p>' });
+test.describe("Home's link to Discord (C-63)", () => {
+  // WebKit connects to a pressed link's target by itself, beneath any route, so every host but the page's own goes to a
+  // closed loopback port: the gate contacts no public host (§16).
+  test.use({ proxy: { server: 'http://127.0.0.1:9', bypass: '127.0.0.1' } });
+
+  test("opens the terriest channel in a new tab, and asks Discord for nothing until it's pressed", async ({ page, context }, testInfo) => {
+    test.setTimeout(SHORT_TEST_MS);
+    await measured(page, testInfo, async (w) => {
+      // Discord's part, played here for every page of the context.
+      const asked: { url: string; referer: string | null }[] = [];
+      await context.route((url) => url.origin === new URL(DISCORD).origin, async (route) => {
+        asked.push({ url: route.request().url(), referer: await route.request().headerValue('referer') });
+        await route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<!doctype html><title>Discord</title><link rel="icon" href="data:,"><p>The channel.</p>' });
+      });
+      await load(page);
+      await w.until('Home, prepared', (i) => i.screen === 'home' && i.startMs.prepared !== null, PREPARED_MS);
+      const link = page.getByRole('link');
+      await expect(link, "the page's one link").toHaveAccessibleName('terriest on Discord (opens in a new tab)');
+      expect(asked, 'asked of Discord before the press').toEqual([]);
+      const pressed = monotonicMs();
+      const opened = context.waitForEvent('page', { timeout: TAB_MS });
+      await link.click();
+      const tab = await opened;
+      await expect(tab, 'the new tab').toHaveTitle('Discord', { timeout: TAB_MS });
+      w.ms['the new tab'] = Math.round(monotonicMs() - pressed);
+      expect(asked, "asked of Discord by the press: the channel, with no word of the game's page").toEqual([{ url: DISCORD, referer: null }]);
+      expect(await tab.evaluate(() => window.opener === null), 'the new tab has no opener').toBe(true);
+      await tab.close();
+      expect((await inspect(page)).screen, "the game's page").toBe('home');
     });
-    await load(page);
-    await w.until('Home, prepared', (i) => i.screen === 'home' && i.startMs.prepared !== null, PREPARED_MS);
-    const link = page.getByRole('link');
-    await expect(link, "the page's one link").toHaveAccessibleName('terriest on Discord (opens in a new tab)');
-    expect(asked, 'asked of Discord before the press').toEqual([]);
-    const opened = context.waitForEvent('page', { timeout: SHOWN_MS });
-    await link.click();
-    const tab = await opened;
-    await expect(tab, 'the new tab').toHaveTitle('Discord', { timeout: SHOWN_MS });
-    expect(asked, "asked of Discord by the press: the channel, with no word of the game's page").toEqual([{ url: DISCORD, referer: null }]);
-    expect(await tab.evaluate(() => window.opener === null), 'the new tab has no opener').toBe(true);
-    await tab.close();
-    expect((await inspect(page)).screen, "the game's page").toBe('home');
   });
 });
 
