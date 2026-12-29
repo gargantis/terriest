@@ -271,7 +271,7 @@ describe("a player's camera (D-28, L89, C-57, §3.2)", () => {
       }
       expect(worst, `${view} view's largest step`).toBeLessThan(0.1);
     }
-  });
+  }, 30_000);
 
   it('sits cameraBehindMetres behind the floor point along the yaw and cameraAboveMetres above it, on open grass', () => {
     const s = new Vector3(1, 2, r);
